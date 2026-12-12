@@ -15,6 +15,8 @@ export type {
     FfmpegWorker,
 } from '@project/ffmpeg/session';
 export type {
+    AudioStreamChunkInfo,
+    AudioStreamInfo,
     FfmpegDiagnostic,
     FfmpegDiagnostics,
     FfmpegErrorCode,

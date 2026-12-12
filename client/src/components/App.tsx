@@ -66,7 +66,6 @@ import { addBlobUrl } from '@project/common/util/blob-url';
 import { useTranslation } from 'react-i18next';
 import { LocalizedError } from '@project/common/util/localized-error';
 import { useCopyHistory } from '@project/common/app/ui/hooks/use-copy-history';
-import { useCardAudioSources } from '@project/common/app/ui/hooks/use-card-audio-sources';
 import { useI18n } from '@project/client/src/hooks/use-i18n';
 import { useDocumentThemeColor } from '@project/common/app/ui/hooks/use-document-theme-color';
 import { useAppKeyBinder } from '@project/common/app/ui/hooks/use-app-key-binder';
@@ -176,6 +175,7 @@ interface RenderVideoProps {
     searchParams: URLSearchParams;
     artworkUrl: string;
     supportsDictionaryPlayback: boolean;
+    audioTranscodeHost?: AudioTranscodeHost;
     settingsProvider: SettingsProvider;
     settings: AsbplayerSettings;
     extension: ChromeExtension;
@@ -368,7 +368,6 @@ function App({
     }, [extension, settingsProvider]);
     const {
         copyHistoryItems,
-        pendingCopyHistoryItems,
         refreshCopyHistory,
         deleteCopyHistoryItem,
         saveCopyHistoryItem,
@@ -453,13 +452,6 @@ function App({
     const [ankiDialogOpen, setAnkiDialogOpen] = useState<boolean>(false);
     const [ankiDialogDisabled, setAnkiDialogDisabled] = useState<boolean>(false);
     const [ankiDialogCard, setAnkiDialogCard] = useState<CardModel>();
-    const [exportingCards, setExportingCards] = useState<CardModel[]>([]);
-    const retainCardAudioSource = useCardAudioSources([
-        ...copyHistoryItems,
-        ...pendingCopyHistoryItems,
-        ...exportingCards,
-        ...(ankiDialogOpen && ankiDialogCard ? [ankiDialogCard] : []),
-    ]);
     const miningContext = useMemo(() => new MiningContext(), []);
     const [settingsDialogOpen, setSettingsDialogOpen] = useState<boolean>(false);
     const [settingsDialogScrollToId, setSettingsDialogScrollToId] = useState<string>();
@@ -636,7 +628,6 @@ function App({
                 id: card.id || uuidv4(),
             };
 
-            retainCardAudioSource(newCard);
             void saveCopyHistoryItemWithForcedCapture(newCard, forceCapture).catch(handleError);
 
             switch (postMineAction ?? PostMineAction.none) {
@@ -671,7 +662,6 @@ function App({
                         audioClip = audioClip.toMp3(() => new mp3WorkerFactory());
                     }
 
-                    setExportingCards((cards) => [...cards, newCard]);
                     void handleAnkiDialogProceed({
                         text: extractText(card.subtitle, card.surroundingSubtitles),
                         track1: extractText(card.subtitle, card.surroundingSubtitles, 0),
@@ -695,7 +685,7 @@ function App({
                         customFieldValues: newCard.customFieldValues ?? {},
                         tags: settingsRef.current.tags,
                         mode: postMineAction === PostMineAction.updateLastCard ? 'updateLast' : 'default',
-                    }).finally(() => setExportingCards((cards) => cards.filter((card) => card !== newCard)));
+                    });
                     break;
                 }
                 default:
@@ -704,7 +694,6 @@ function App({
         },
         [
             miningContext,
-            retainCardAudioSource,
             handleError,
             saveCopyHistoryItemWithForcedCapture,
             handleAnkiDialogProceed,
@@ -1704,6 +1693,7 @@ function App({
                             <RenderVideo
                                 supportsDictionaryPlayback={supportsDictionaryPlayback}
                                 artworkUrl={logoUrl}
+                                audioTranscodeHost={audioTranscodeHost}
                                 searchParams={searchParams}
                                 settingsProvider={settingsProvider}
                                 settings={settings}

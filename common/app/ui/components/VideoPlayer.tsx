@@ -1,7 +1,11 @@
 import { displaySubtitleSnapshot, SubtitleStream, subtitleKey } from '@project/common/subtitle-reader/subtitle-stream';
 import { AudioClip } from '@project/common/audio-clip';
-import { canMineWithAudio } from '@project/common/audio-transcode/mining-audio';
-import { usesConvertedAudio } from '@project/common/audio-transcode';
+import {
+    registerFfmpegAudioClipSource,
+    unregisterFfmpegAudioClipSource,
+} from '@project/common/audio-clip/audio-clip-source';
+import { canMineWithAudio, usesConvertedAudio } from '@project/common/audio-transcode';
+import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { isIOS, isMobile } from 'react-device-detect';
@@ -102,7 +106,7 @@ import MuiAlert from '@mui/material/Alert';
 import type { AlertNotification } from '@project/common/app/ui/components/Alert';
 import { useStreamingAudio } from '@project/common/app/ui/hooks/use-streaming-audio';
 import { useVideoLoadNotifications } from '@project/common/app/ui/hooks/use-video-load-notifications';
-import type { AudioSeekableRange } from '@project/common/audio-transcode/streaming-audio';
+import type { MediaBufferedRange, MediaBufferPlanQuery } from '@project/common/audio-transcode/media-source-window';
 import type { TranscodedAudioPayload } from '@project/common/protocol/message';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
@@ -422,6 +426,7 @@ interface Props {
     settingsProvider: SettingsProvider;
     extension: ChromeExtension;
     supportsDictionaryPlayback: boolean;
+    audioTranscodeHost?: AudioTranscodeHost;
     videoFile: string;
     artworkUrl: string;
     channel: string;
@@ -482,6 +487,7 @@ export default function VideoPlayer({
     settingsProvider,
     extension,
     supportsDictionaryPlayback,
+    audioTranscodeHost,
     videoFile,
     artworkUrl,
     channel,
@@ -515,7 +521,7 @@ export default function VideoPlayer({
     const convertedAudioInUse = usesConvertedAudio(convertedAudio.state);
     const convertedAudioRef = useRef(convertedAudio);
     convertedAudioRef.current = convertedAudio;
-    const [audioSeekableRange, setAudioSeekableRange] = useState<AudioSeekableRange>();
+    const [audioSeekableRange, setAudioSeekableRange] = useState<MediaBufferedRange>();
     const [externalAudio, setExternalAudio] = useState<HTMLAudioElement | null>(null);
     const externalAudioRefCallback = useCallback((element: HTMLAudioElement | null) => {
         setExternalAudio(element);
@@ -529,20 +535,31 @@ export default function VideoPlayer({
         asbTrace('playback/video-player', 'Creating player channel');
         return new PlayerChannel(channel);
     }, [channel]);
+    const getBufferPlan = useCallback(
+        (currentSec: number, query: MediaBufferPlanQuery) => playbackEngineRef.current?.bufferPlan(currentSec, query),
+        []
+    );
     const audioFile = useStreamingAudio({
         conversion: convertedAudio,
-        video,
+        audioElement: externalAudio,
+        audioTranscodeHost,
+        getBufferPlan,
         onBuffered: (range) => {
             setAudioSeekableRange(range);
             playerChannel.audioBuffered(range);
         },
         onError: (conversionId) => playerChannel.audioConversionFailed(conversionId),
     });
+    useEffect(() => {
+        if (convertedAudio.state !== 'on-demand' || !audioTranscodeHost?.clipAudio) return;
+        const { clipKey, file, trackIndex } = convertedAudio;
+        registerFfmpegAudioClipSource(clipKey, { file, trackIndex, clipAudio: audioTranscodeHost.clipAudio });
+        return () => unregisterFfmpegAudioClipSource(clipKey);
+    }, [convertedAudio, audioTranscodeHost]);
     const externalAudioState = {
         element: externalAudio,
         source: audioFile,
         active: convertedAudioInUse,
-        streaming: convertedAudio.state === 'transcoding' || convertedAudio.state === 'pending',
         onError: () => {
             if (convertedAudio.conversionId !== undefined) {
                 playerChannel.audioConversionFailed(convertedAudio.conversionId);
@@ -1212,19 +1229,13 @@ export default function VideoPlayer({
 
         playerChannel.onTranscodedAudio((audio) => {
             const previous = convertedAudioRef.current;
-            if (
-                previous.required !== audio.required ||
-                previous.state !== audio.state ||
-                Boolean(previous.audio) !== Boolean(audio.audio)
-            ) {
+            if (previous.required !== audio.required || previous.state !== audio.state) {
                 asbTrace('playback/video-player', 'Received converted audio state', {
                     required: audio.required,
                     state: audio.state,
                     codecName: audio.codecName,
-                    bytes: audio.audio?.size ?? 0,
                 });
             }
-            // A mining command can arrive before React renders the latest encoded prefix.
             convertedAudioRef.current = audio;
             if (audio.state === 'pending') {
                 // The play command that closes the picker can arrive before React commits the new source.
@@ -1232,7 +1243,6 @@ export default function VideoPlayer({
                     ...externalAudioStateRef.current,
                     source: undefined,
                     active: true,
-                    streaming: true,
                 });
             }
             setConvertedAudio(audio);
@@ -1839,7 +1849,7 @@ export default function VideoPlayer({
         ) => {
             try {
                 const miningAudio = convertedAudioRef.current;
-                if (!(await canMineWithAudio(miningAudio, subtitle.end))) {
+                if (!canMineWithAudio(miningAudio)) {
                     setAlert({
                         open: true,
                         notifications: [
@@ -1870,8 +1880,8 @@ export default function VideoPlayer({
                         videoFileUrl,
                         videoFileName ?? '',
                         AudioClip.createTranscodedAudioSource({
-                            ...miningAudio,
-                            complete: miningAudio.state === 'ready',
+                            required: miningAudio.required,
+                            clipKey: miningAudio.state === 'on-demand' ? miningAudio.clipKey : undefined,
                         }),
                         selectedAudioTrack,
                         playbackRate,
@@ -2854,7 +2864,7 @@ export default function VideoPlayer({
                 onBottomControlsHeightChange={setBottomControlsHeight}
                 clock={clock}
                 length={lengthMs}
-                bufferedMs={convertedAudio.state === 'transcoding' ? (audioSeekableRange?.end ?? 0) : undefined}
+                bufferedRange={convertedAudio.state === 'on-demand' ? audioSeekableRange : undefined}
                 audioTracks={convertedAudio.required ? undefined : audioTracks}
                 selectedAudioTrack={selectedAudioTrack}
                 subtitlesToggle={!isMobile && subtitles && subtitles.length > 0}

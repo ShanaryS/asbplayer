@@ -28,6 +28,18 @@ export const subtitleOutputFormats: ReadonlySet<SubtitleOutputFormat> = new Set(
     Object.values(ffmpegSubtitleFormats).map(({ extension }) => extension)
 );
 
+export type AudioStreamInfo = {
+    readonly handle: number;
+    readonly duration: number;
+    readonly mimeType: string;
+};
+
+export type AudioStreamChunkInfo = {
+    readonly start: number;
+    readonly end: number;
+    readonly eof: boolean;
+};
+
 export type FfmpegLibraryInfo = {
     name: string;
     version: number;
@@ -91,9 +103,29 @@ export type WorkerRequest = RequestBase &
         | { operation: 'inspect' }
         | { operation: 'extractSubtitles'; input: Blob; trackKeys: number[] }
         | {
-              operation: 'transcodeAudio';
+              operation: 'openAudioStream';
               input: Blob;
               trackIndex: number;
+          }
+        | {
+              operation: 'readAudioStream';
+              handle: number;
+          }
+        | {
+              operation: 'seekAudioStream';
+              handle: number;
+              targetSeconds: number;
+          }
+        | {
+              operation: 'closeAudioStream';
+              handle: number;
+          }
+        | {
+              operation: 'clipAudio';
+              input: Blob;
+              trackIndex: number;
+              startSeconds: number;
+              endSeconds: number;
           }
     );
 

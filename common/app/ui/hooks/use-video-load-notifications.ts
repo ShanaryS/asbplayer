@@ -37,14 +37,7 @@ export const useVideoLoadNotifications = ({
         expired: boolean;
     }>();
     const extendConversionRef = useRef<() => void>(undefined);
-    const startedConversionIdRef = useRef<number>(undefined);
-    if (conversion.state === 'transcoding') startedConversionIdRef.current = conversion.conversionId;
-    else if (conversion.state !== 'ready') startedConversionIdRef.current = undefined;
-    const conversionId =
-        conversion.state === 'transcoding' ||
-        (conversion.state === 'ready' && startedConversionIdRef.current === conversion.conversionId)
-            ? conversion.conversionId
-            : undefined;
+    const conversionId = conversion.state === 'on-demand' ? conversion.conversionId : undefined;
 
     useEffect(() => {
         if (!video || !source || conversionId === undefined) {

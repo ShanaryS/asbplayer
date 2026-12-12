@@ -2,7 +2,7 @@ import { resolveSubtitleReference } from '@project/common/subtitle-reader/subtit
 import type { SubtitleSourceProducer, SubtitleSourceState } from '@project/common/subtitle-reader/subtitle-stream';
 import { settingsWithActiveRecipe } from '@project/common/settings/settings-recipes';
 import { AudioClip } from '@project/common/audio-clip';
-import { canMineWithAudio } from '@project/common/audio-transcode/mining-audio';
+import { canMineWithAudio } from '@project/common/audio-transcode';
 import React, { useEffect, useLayoutEffect, useState, useMemo, useCallback, useRef, useImperativeHandle } from 'react';
 import type { MutableRefObject } from 'react';
 
@@ -99,7 +99,7 @@ import { createTheme } from '@project/common/ui/theme/theme';
 import Alert, { AlertStack } from '@project/common/app/ui/components/Alert';
 import type { AlertNotification } from '@project/common/app/ui/components/Alert';
 import { useTranscodedAudio } from '@project/common/app/ui/hooks/use-transcoded-audio';
-import { clampAudioSeekMs } from '@project/common/audio-transcode/streaming-audio';
+import type { MediaBufferedRange } from '@project/common/audio-transcode/media-source-window';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import useSnackbar from '@project/common/ui/hooks/use-snackbar';
 import {
@@ -222,19 +222,14 @@ function toTranscodedAudioPayload(conversion: ReturnType<typeof useTranscodedAud
         case 'pending':
         case 'failed':
             return { state: conversion.state, required, codecName };
-        case 'transcoding':
+        case 'on-demand':
             return {
-                state: 'transcoding',
+                state: 'on-demand',
                 conversionId: conversion.conversionId,
-                audio: conversion.blob,
-                required,
-                codecName,
-            };
-        case 'ready':
-            return {
-                state: 'ready',
-                conversionId: conversion.conversionId,
-                audio: conversion.blob,
+                file: conversion.file,
+                fileId: conversion.fileId,
+                trackIndex: conversion.trackIndex,
+                clipKey: conversion.clipKey,
                 required,
                 codecName,
             };
@@ -356,6 +351,7 @@ function PlayerComponent(
         notifications: [],
     });
     const [audioTracks, setAudioTracks] = useState<AudioTrackModel[]>();
+    const [audioBufferedRange, setAudioBufferedRange] = useState<MediaBufferedRange>();
     const [selectedAudioTrack, setSelectedAudioTrack] = useState<string>();
     const [channelId, setChannelId] = useState<string>();
     const [channel, setChannel] = useState<VideoChannel>();
@@ -479,10 +475,7 @@ function PlayerComponent(
     const seek = useCallback(
         async (time: number, clock: Clock, forwardToMedia: boolean, options: { readonly paused: boolean }) => {
             if (forwardToMedia && !canSeek()) return;
-            const clampedTime = clampAudioSeekMs(
-                clampMediaTimestamp(time, (channelRef.current?.duration ?? 0) * 1000),
-                forwardToMedia ? channelRef.current?.audioSeekableRange : undefined
-            );
+            const clampedTime = clampMediaTimestamp(time, (channelRef.current?.duration ?? 0) * 1000);
             clock.setTime(clampedTime, options);
 
             if (forwardToMedia) {
@@ -1102,10 +1095,14 @@ function PlayerComponent(
     useEffect(
         () =>
             channel?.onAudioConversionFailed((conversionId) =>
-                failAudioConversion(conversionId, new Error('Opus playback failed'))
+                failAudioConversion(conversionId, new Error('On-demand audio playback failed'))
             ),
         [channel, failAudioConversion]
     );
+    useEffect(() => {
+        setAudioBufferedRange(channel?.audioSeekableRange);
+        return channel?.onAudioBuffered(setAudioBufferedRange);
+    }, [channel]);
     useEffect(() => channel?.ankiSettings(settings), [channel, settings]);
     useEffect(() => channel?.miscSettings(settings), [channel, settings]);
     useEffect(
@@ -1191,9 +1188,8 @@ function PlayerComponent(
                     try {
                         const currentAudio = transcodedAudioRef.current;
                         const transcodedAudioSource = AudioClip.createTranscodedAudioSource({
-                            audio: currentAudio.blob,
                             required: currentAudio.required,
-                            complete: currentAudio.state === 'ready',
+                            clipKey: currentAudio.state === 'on-demand' ? currentAudio.clipKey : undefined,
                         });
                         onCopy(
                             {
@@ -1380,7 +1376,7 @@ function PlayerComponent(
                 try {
                     const miningAudio = transcodedAudioRef.current;
                     const audioSource = toTranscodedAudioPayload(miningAudio);
-                    if (!(await canMineWithAudio(audioSource, subtitle.end))) {
+                    if (!canMineWithAudio(audioSource)) {
                         setAlert({
                             open: true,
                             notifications: [
@@ -1408,8 +1404,9 @@ function PlayerComponent(
                                           playbackRate,
                                           blobUrl: createBlobUrl(videoFile.file),
                                           transcodedAudio: AudioClip.createTranscodedAudioSource({
-                                              ...audioSource,
-                                              complete: miningAudio.state === 'ready',
+                                              required: miningAudio.required,
+                                              clipKey:
+                                                  miningAudio.state === 'on-demand' ? miningAudio.clipKey : undefined,
                                           }),
                                       },
                             ...cardTextFieldValues,
@@ -1915,11 +1912,7 @@ function PlayerComponent(
                             clock={clock}
                             length={calculateLengthMs(videoDurationRef)}
                             displayLength={calculateLengthMs(videoDurationRef, subtitles)}
-                            bufferedMs={
-                                transcodedAudio.state === 'transcoding'
-                                    ? (channel?.audioSeekableRange?.end ?? 0)
-                                    : undefined
-                            }
+                            bufferedRange={transcodedAudio.state === 'on-demand' ? audioBufferedRange : undefined}
                             audioTracks={transcodedAudio.required ? undefined : audioTracks}
                             selectedAudioTrack={selectedAudioTrack}
                             tabs={(!videoFileUrl && availableTabs) || undefined}

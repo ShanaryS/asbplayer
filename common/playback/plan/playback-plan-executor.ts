@@ -1,4 +1,9 @@
 import type { IndexedSubtitleModel } from '@project/common';
+import type {
+    MediaBufferPlan,
+    MediaBufferPlanQuery,
+    MediaBufferSpan,
+} from '@project/common/audio-transcode/media-source-window';
 import { asbTrace } from '@project/common/util/log';
 import PlaybackTimeline from '@project/common/playback/timeline/playback-timeline';
 import type {
@@ -136,6 +141,88 @@ export default class PlaybackPlanExecutor<T extends IndexedSubtitleModel> {
 
     get isFastForwarding(): boolean {
         return this.currentFastForwardRateFraction > 0;
+    }
+
+    /** Compute repeat-safe and condensed-gap-skipping buffer spans for an on-demand sliding window. */
+    bufferPlan(currentSec: number, query: MediaBufferPlanQuery): MediaBufferPlan {
+        const currentMs = Math.max(0, currentSec * 1000);
+        const durationMs = query.durationSec > 0 ? query.durationSec * 1000 : this.timeline.durationMs;
+        const behindMs = Math.max(0, query.behindSec * 1000);
+        const aheadMs = Math.max(0, query.aheadSec * 1000);
+        const minGapSkipMs = Math.max(0, query.minGapSkipSec * 1000);
+        let keepBehindMs = Math.max(0, currentMs - behindMs);
+
+        const lookup = this.timeline.lookupAt(currentMs);
+        const repeatBlock =
+            lookup.segment.repeatBlock ??
+            (lookup.state.current?.endAction?.repeat !== undefined ? lookup.state.current : undefined);
+        const repeatAction = repeatBlock?.endAction?.repeat;
+        if (repeatBlock && repeatAction) {
+            const completedRepeats = this.repeatedBlock?.id === repeatBlock.id ? this.repeatedBlock.repeats : 0;
+            if (repeatAction.count === 0 || completedRepeats < repeatAction.count) {
+                keepBehindMs = Math.min(keepBehindMs, Math.max(0, repeatBlock.playbackModeStartMs - 1_000));
+                const capEndMs = Math.min(
+                    durationMs > 0 ? durationMs : Infinity,
+                    Math.max(currentMs + 2_000, repeatBlock.playbackModeEndExclusiveMs + 2_000)
+                );
+                return {
+                    keepBehindSec: keepBehindMs / 1000,
+                    aheadSpans: capEndMs > currentMs ? [{ startSec: currentMs / 1000, endSec: capEndMs / 1000 }] : [],
+                };
+            }
+        }
+
+        if (this.plan.condensed === undefined || !this.timeline.segments.length) {
+            const endMs = durationMs > 0 ? Math.min(durationMs, currentMs + aheadMs) : currentMs + aheadMs;
+            return {
+                keepBehindSec: keepBehindMs / 1000,
+                aheadSpans: endMs > currentMs ? [{ startSec: currentMs / 1000, endSec: endMs / 1000 }] : [],
+            };
+        }
+
+        const spans: { startMs: number; endMs: number }[] = [];
+        const addSpan = (startMs: number, endMs: number) => {
+            if (endMs <= startMs) return;
+            const previous = spans[spans.length - 1];
+            if (previous && startMs <= previous.endMs + 500) {
+                previous.endMs = Math.max(previous.endMs, endMs);
+            } else {
+                spans.push({ startMs, endMs });
+            }
+        };
+
+        let cursorMs = currentMs;
+        let remainingBudgetMs = aheadMs;
+        const maxSteps = this.timeline.segments.length + 8;
+        for (let step = 0; step < maxSteps && remainingBudgetMs > 0; ++step) {
+            if (durationMs > 0 && cursorMs >= durationMs) break;
+            const targetMs = this.nextCondensedTarget(cursorMs);
+            if (targetMs !== undefined && targetMs > cursorMs) {
+                const gapMs = targetMs - cursorMs;
+                if (gapMs >= minGapSkipMs) {
+                    cursorMs = targetMs;
+                    continue;
+                }
+                const take = Math.min(gapMs, remainingBudgetMs);
+                addSpan(cursorMs, cursorMs + take);
+                cursorMs += take;
+                remainingBudgetMs -= take;
+                continue;
+            }
+            const nextStart = this.timeline.nextSegmentStartAfter(cursorMs);
+            const rawEnd = nextStart ?? (durationMs > 0 ? durationMs : cursorMs + remainingBudgetMs);
+            const segmentEndMs = durationMs > 0 ? Math.min(durationMs, rawEnd) : rawEnd;
+            const take = Math.min(Math.max(1, segmentEndMs - cursorMs), remainingBudgetMs);
+            addSpan(cursorMs, cursorMs + take);
+            cursorMs += take;
+            remainingBudgetMs -= take;
+        }
+
+        const aheadSpans: MediaBufferSpan[] = spans.map(({ startMs, endMs }) => ({
+            startSec: startMs / 1000,
+            endSec: endMs / 1000,
+        }));
+        return { keepBehindSec: keepBehindMs / 1000, aheadSpans };
     }
 
     get playbackRate(): number {

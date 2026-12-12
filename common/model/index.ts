@@ -126,18 +126,17 @@ export interface FileModel {
     readonly transcodedAudio?: TranscodedAudioModel;
 }
 
-/** Immutable converted prefix and its state at the time an audio source is captured. */
+/** Converted audio source metadata captured when an audio clip is created. */
 export interface TranscodedAudioState {
-    /** The original track cannot be recorded, including before conversion emits audio. */
+    /** The original track cannot be recorded; FFmpeg audio clipping must be used instead. */
     readonly required: boolean;
-    readonly audio?: Blob;
-    readonly complete: boolean;
+    /** Session-scoped key for on-demand FFmpeg audio clipping. */
+    readonly clipKey?: string;
 }
 
 export interface TranscodedAudioModel {
-    /** Absent before any converted audio has been emitted; the original track must not be used. */
-    readonly blobUrl?: string;
-    readonly complete: boolean;
+    /** Session-scoped key for on-demand FFmpeg audio clipping; absent on expired persisted cards. */
+    readonly clipKey?: string;
 }
 
 export interface CopyHistoryItem extends CardModel {

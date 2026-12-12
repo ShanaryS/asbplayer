@@ -1821,4 +1821,57 @@ describe('PlaybackPlanExecutor', () => {
 
         expect(harness.seeks).toEqual([6999]);
     });
+
+    it('builds repeat-pinned and condensed-gap-skipping buffer plans', async () => {
+        const repeatSubtitles = [
+            makeSubtitle({ start: 10_000, end: 28_000, originalStart: 10_000, originalEnd: 28_000, index: 0 }),
+        ];
+        const repeatHarness = executorHarness([PlayMode.repeat], 25_000, {
+            subtitles: repeatSubtitles,
+            durationMs: 120_000,
+            repeatCountPreference: 1,
+        });
+        const duringRepeat = repeatHarness.executor.bufferPlan(25, {
+            behindSec: 10,
+            aheadSec: 30,
+            durationSec: 120,
+            minGapSkipSec: 3,
+        });
+        // Keeps the repeat block start (10s - 1s pad = 9s) instead of evicting at 25 - 10 = 15s, and caps ahead buffering.
+        expect(duringRepeat.keepBehindSec).toBeLessThanOrEqual(9);
+        expect(duringRepeat.aheadSpans).toEqual([{ startSec: 25, endSec: 30 }]);
+
+        // Once the finite repeat has fired once, the final pass resumes full 30s ahead buffering.
+        await repeatHarness.executor.update(28_000, { lookaheadTimestampMs: undefined });
+        const finalPass = repeatHarness.executor.bufferPlan(25, {
+            behindSec: 10,
+            aheadSec: 30,
+            durationSec: 120,
+            minGapSkipSec: 3,
+        });
+        expect(finalPass.aheadSpans).toEqual([{ startSec: 25, endSec: 55 }]);
+
+        // Condensed mode skips large gaps (>= minGapSkipSec) while filling up to aheadSec of playable non-gap content.
+        const condensedSubtitles = [
+            makeSubtitle({ start: 0, end: 5_000, originalStart: 0, originalEnd: 5_000, index: 0 }),
+            makeSubtitle({ start: 60_000, end: 70_000, originalStart: 60_000, originalEnd: 70_000, index: 1 }),
+            makeSubtitle({ start: 120_000, end: 135_000, originalStart: 120_000, originalEnd: 135_000, index: 2 }),
+        ];
+        const condensedHarness = executorHarness([PlayMode.condensed], 1_000, {
+            subtitles: condensedSubtitles,
+            durationMs: 200_000,
+        });
+        const condensedPlan = condensedHarness.executor.bufferPlan(1, {
+            behindSec: 10,
+            aheadSec: 20,
+            durationSec: 200,
+            minGapSkipSec: 3,
+        });
+        expect(condensedPlan.aheadSpans.length).toBe(3);
+        expect(condensedPlan.aheadSpans[0]).toEqual({ startSec: 1, endSec: 5 });
+        expect(condensedPlan.aheadSpans[1].startSec).toBeCloseTo(60, 1);
+        expect(condensedPlan.aheadSpans[1].endSec).toBeCloseTo(70, 1);
+        expect(condensedPlan.aheadSpans[2].startSec).toBeCloseTo(120, 1);
+        expect(condensedPlan.aheadSpans[2].endSec).toBeCloseTo(126, 0);
+    });
 });

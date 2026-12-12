@@ -1,69 +1,100 @@
 import { useEffect, useRef, useState } from 'react';
-import { createBlobUrl, revokeBlobUrl } from '@project/common/util/blob-url';
-import { createStreamingAudio, supportsStreamingAudio } from '@project/common/audio-transcode/streaming-audio';
-import type { AudioSeekableRange, StreamingAudioSource } from '@project/common/audio-transcode/streaming-audio';
+import type { AudioTranscodeHost, OnDemandAudioStream } from '@project/common/audio-transcode';
+import {
+    createMediaSourceWindow,
+    defaultMediaWindowAheadSec,
+    defaultMediaWindowBehindSec,
+} from '@project/common/audio-transcode/media-source-window';
+import type {
+    MediaBufferedRange,
+    MediaBufferPlan,
+    MediaBufferPlanQuery,
+    MediaSourceWindow,
+} from '@project/common/audio-transcode/media-source-window';
 import { asbTrace } from '@project/common/util/log';
 import type { TranscodedAudioPayload } from '@project/common';
 
-/** MSE stays in the document that owns the audio element, so moving to a pop-out can replay the prefix. */
+/** MSE/ManagedMediaSource stays in the document that owns the audio element. */
 export const useStreamingAudio = ({
     conversion,
-    video,
+    audioElement,
+    audioTranscodeHost,
+    getBufferPlan,
     onBuffered,
     onError,
 }: {
     conversion: TranscodedAudioPayload;
-    video: HTMLVideoElement | undefined;
-    onBuffered: (range: AudioSeekableRange | undefined) => void;
+    audioElement?: HTMLAudioElement | null;
+    audioTranscodeHost?: AudioTranscodeHost;
+    getBufferPlan?: (currentSec: number, query: MediaBufferPlanQuery) => MediaBufferPlan | undefined;
+    onBuffered: (range: MediaBufferedRange | undefined) => void;
     onError: (conversionId: number, error: unknown) => void;
 }) => {
-    const [playback, setPlayback] = useState<{ url: string; state: 'ready' | 'transcoding'; conversionId: number }>();
-    const stream = useRef<StreamingAudioSource>(undefined);
-    const latest = useRef({ conversion, video, onBuffered, onError });
-    latest.current = { conversion, video, onBuffered, onError };
-    const { state, audio, conversionId } = conversion;
+    const [playback, setPlayback] = useState<{ url: string; conversionId: number }>();
+    const latest = useRef({ conversion, audioElement, audioTranscodeHost, getBufferPlan, onBuffered, onError });
+    latest.current = { conversion, audioElement, audioTranscodeHost, getBufferPlan, onBuffered, onError };
+    const { state, conversionId } = conversion;
 
     useEffect(() => {
-        const conversion = latest.current.conversion;
-        if (conversion.state !== 'transcoding' && conversion.state !== 'ready') {
+        const current = latest.current.conversion;
+        if (current.state !== 'on-demand') {
             setPlayback(undefined);
             latest.current.onBuffered(undefined);
             return;
         }
-        if (conversion.state === 'ready') {
-            const blob = conversion.audio;
-            const url = createBlobUrl(blob);
-            asbTrace('audio/streaming', 'Using completed audio Blob', { url, bytes: blob.size, type: blob.type });
-            setPlayback({ url, state: conversion.state, conversionId: conversion.conversionId });
-            latest.current.onBuffered(undefined);
-            return () => revokeBlobUrl(url);
-        }
-        if (!supportsStreamingAudio()) {
-            asbTrace('audio/streaming', 'Progressive audio unavailable; waiting for completed conversion');
-            // Keep playback waiting for the completed Blob on browsers without MSE (e.g iPhone).
-            setPlayback(undefined);
-            latest.current.onBuffered({ start: 0, end: 0 });
-            return;
-        }
-        const source = createStreamingAudio({
-            currentTimeMs: () => (latest.current.video?.currentTime ?? 0) * 1000,
-            onBuffered: (range) => latest.current.onBuffered(range),
-            onError: (error) => latest.current.onError(conversion.conversionId, error),
-        });
-        stream.current = source;
-        asbTrace('audio/streaming', 'Using progressive MediaSource audio', { url: source.url });
-        setPlayback({ url: source.url, state: conversion.state, conversionId: conversion.conversionId });
-        latest.current.onBuffered({ start: 0, end: 0 });
-        if (conversion.audio !== undefined) source.append(conversion.audio);
+        const element = latest.current.audioElement;
+        const host = latest.current.audioTranscodeHost;
+        if (!element || !host) return;
+
+        const controller = new AbortController();
+        let audioStream: OnDemandAudioStream | undefined;
+        let mediaWindow: MediaSourceWindow | undefined;
+        latest.current.onBuffered(undefined);
+
+        void (async () => {
+            try {
+                const opened = await host.openAudioStream({
+                    file: current.file,
+                    fileId: current.fileId,
+                    trackIndex: current.trackIndex,
+                    signal: controller.signal,
+                });
+                if (controller.signal.aborted) {
+                    opened.dispose();
+                    return;
+                }
+                audioStream = opened;
+                mediaWindow = createMediaSourceWindow({
+                    element,
+                    mimeType: opened.mimeType,
+                    durationSec: opened.durationSec,
+                    initSegment: opened.initSegment,
+                    behindSec: defaultMediaWindowBehindSec,
+                    aheadSec: defaultMediaWindowAheadSec,
+                    logCategory: 'audio/streaming',
+                    readChunk: () => opened.readChunk(),
+                    seekTo: (targetSec) => opened.seek(targetSec),
+                    getBufferPlan: (currentSec, query) => latest.current.getBufferPlan?.(currentSec, query),
+                    onBuffered: (range) => latest.current.onBuffered(range),
+                    onError: (error) => latest.current.onError(current.conversionId, error),
+                });
+                asbTrace('audio/streaming', 'Opened on-demand windowed audio player', {
+                    url: mediaWindow.url,
+                    mimeType: opened.mimeType,
+                    isManaged: mediaWindow.isManaged,
+                });
+                setPlayback({ url: mediaWindow.url, conversionId: current.conversionId });
+            } catch (error) {
+                if (!controller.signal.aborted) latest.current.onError(current.conversionId, error);
+            }
+        })();
+
         return () => {
-            source.dispose();
-            stream.current = undefined;
+            controller.abort();
+            mediaWindow?.dispose();
+            audioStream?.dispose();
         };
-    }, [state, conversionId]);
+    }, [state, conversionId, audioElement, audioTranscodeHost]);
 
-    useEffect(() => {
-        if (audio !== undefined && state === 'transcoding') stream.current?.append(audio);
-    }, [audio, state, conversionId]);
-
-    return playback?.state === state && playback.conversionId === conversionId ? playback.url : undefined;
+    return playback && playback.conversionId === conversionId ? playback.url : undefined;
 };

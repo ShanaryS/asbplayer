@@ -1,6 +1,7 @@
 import { NativeBridge } from '@project/ffmpeg/native';
 import type { NativeModule } from '@project/ffmpeg/native';
 import { createInputReader } from '@project/ffmpeg/input-reader';
+import type { InputReader } from '@project/ffmpeg/input-reader';
 import type { FfmpegDiagnostics, WorkerReply, WorkerReplyBody, WorkerRequest } from '@project/ffmpeg/protocol';
 
 // The package also compiles its main-thread API with DOM types, without WebWorker globals.
@@ -14,6 +15,7 @@ type WorkerScope = {
 const scope = self as unknown as WorkerScope;
 let bridge: NativeBridge | undefined;
 let sessionId: string | undefined;
+const audioStreamReaders = new Map<number, InputReader>();
 
 const reply = (request: WorkerRequest, value: WorkerReplyBody, transfer?: Transferable[]) =>
     scope.postMessage({ sessionId: request.sessionId, requestId: request.requestId, ...value }, transfer);
@@ -31,20 +33,82 @@ const handleInitialize = async (request: Extract<WorkerRequest, { operation: 'in
     return bridge.inspect();
 };
 
-const handleTranscodeAudio = (
-    request: Extract<WorkerRequest, { operation: 'transcodeAudio' }>,
+const handleOpenAudioStream = (
+    request: Extract<WorkerRequest, { operation: 'openAudioStream' }>,
     bridge: NativeBridge,
     onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
 ) => {
     if (!(request.input instanceof Blob) || !Number.isInteger(request.trackIndex) || request.trackIndex < 0) {
-        throw new Error('Invalid FFmpeg audio transcode request');
+        throw new Error('Invalid FFmpeg audio stream request');
     }
-    return bridge.transcodeAudio(
+    const reader = createInputReader(request.input, (slice) => new FileReaderSync().readAsArrayBuffer(slice));
+    const info = bridge.openAudioStream(
+        reader,
+        request.trackIndex,
+        (chunk) => reply(request, { type: 'chunk', chunk }, [chunk]),
+        onDiagnostics
+    );
+    audioStreamReaders.set(info.handle, reader);
+    return info;
+};
+
+const handleReadAudioStream = (
+    request: Extract<WorkerRequest, { operation: 'readAudioStream' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    const reader = audioStreamReaders.get(request.handle);
+    if (!reader) throw new Error('Unknown FFmpeg audio stream handle');
+    return bridge.readAudioStream(
+        request.handle,
+        reader,
+        (chunk) => reply(request, { type: 'chunk', chunk }, [chunk]),
+        onDiagnostics
+    );
+};
+
+const handleSeekAudioStream = (
+    request: Extract<WorkerRequest, { operation: 'seekAudioStream' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    const reader = audioStreamReaders.get(request.handle);
+    if (!reader) throw new Error('Unknown FFmpeg audio stream handle');
+    bridge.seekAudioStream(request.handle, reader, request.targetSeconds, onDiagnostics);
+    return null;
+};
+
+const handleCloseAudioStream = (
+    request: Extract<WorkerRequest, { operation: 'closeAudioStream' }>,
+    bridge: NativeBridge
+) => {
+    audioStreamReaders.delete(request.handle);
+    bridge.closeAudioStream(request.handle);
+    return null;
+};
+
+const handleClipAudio = (
+    request: Extract<WorkerRequest, { operation: 'clipAudio' }>,
+    bridge: NativeBridge,
+    onDiagnostics: (diagnostics: FfmpegDiagnostics) => void
+) => {
+    if (
+        !(request.input instanceof Blob) ||
+        !Number.isInteger(request.trackIndex) ||
+        request.trackIndex < 0 ||
+        !Number.isFinite(request.startSeconds) ||
+        !Number.isFinite(request.endSeconds) ||
+        request.startSeconds < 0 ||
+        request.endSeconds <= request.startSeconds
+    ) {
+        throw new Error('Invalid FFmpeg audio clip request');
+    }
+    return bridge.clipAudio(
         createInputReader(request.input, (slice) => new FileReaderSync().readAsArrayBuffer(slice)),
         request.trackIndex,
-        (chunk) => {
-            reply(request, { type: 'chunk', chunk }, [chunk]);
-        },
+        request.startSeconds,
+        request.endSeconds,
+        (chunk) => reply(request, { type: 'chunk', chunk }, [chunk]),
         onDiagnostics
     );
 };
@@ -94,8 +158,34 @@ const handleRequest = async (request: WorkerRequest) => {
             case 'inspect':
                 reply(request, { ok: true, result: bridge.inspect(), diagnostics });
                 break;
-            case 'transcodeAudio': {
-                const result = handleTranscodeAudio(request, bridge, (value) => {
+            case 'openAudioStream': {
+                const result = handleOpenAudioStream(request, bridge, (value) => {
+                    diagnostics = value;
+                });
+                reply(request, { ok: true, result, diagnostics });
+                break;
+            }
+            case 'readAudioStream': {
+                const result = handleReadAudioStream(request, bridge, (value) => {
+                    diagnostics = value;
+                });
+                reply(request, { ok: true, result, diagnostics });
+                break;
+            }
+            case 'seekAudioStream': {
+                const result = handleSeekAudioStream(request, bridge, (value) => {
+                    diagnostics = value;
+                });
+                reply(request, { ok: true, result, diagnostics });
+                break;
+            }
+            case 'closeAudioStream': {
+                const result = handleCloseAudioStream(request, bridge);
+                reply(request, { ok: true, result, diagnostics });
+                break;
+            }
+            case 'clipAudio': {
+                const result = handleClipAudio(request, bridge, (value) => {
                     diagnostics = value;
                 });
                 reply(request, { ok: true, result, diagnostics });

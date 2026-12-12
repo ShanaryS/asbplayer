@@ -15,6 +15,7 @@ import { pageMetadata } from '@project/common/pages';
 import ListField from '@project/common/ui/components/ListField';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import PageIntegrationFields from '@project/common/ui/components/PageIntegrationFields';
+import BaselineDifferenceDot from '@project/common/ui/components/BaselineDifference';
 
 const maxAdditionalHostsLength = 50;
 const youtubeTargetLanguageLimit = 3;
@@ -120,7 +121,12 @@ const YoutubePageSettingsForm = (props: PageSettingsFormProps) => {
             additionalControls={
                 <ListField
                     textFieldComponent={SettingsTextField}
-                    label={t('extension.settings.pages.youtube.targetLanguages')}
+                    label={
+                        <>
+                            {t('extension.settings.pages.youtube.targetLanguages')}
+                            <BaselineDifferenceDot differs={!!targetLanguages?.length} />
+                        </>
+                    }
                     items={targetLanguages ?? []}
                     onItemsChange={(newTargetLanguages) => {
                         if (newTargetLanguages.length <= youtubeTargetLanguageLimit) {
@@ -209,7 +215,12 @@ const DefaultPageSettingsForm = ({
                             value={defaultPageConfig.hostRegex}
                         />
                         <ListField
-                            label={t('extension.settings.pages.additionalHosts')}
+                            label={
+                                <>
+                                    {t('extension.settings.pages.additionalHosts')}
+                                    <BaselineDifferenceDot differs={!!page.additionalHosts?.length} />
+                                </>
+                            }
                             items={page.additionalHosts ?? []}
                             onItemsChange={(additionalHosts) => {
                                 if (totalLength(additionalHosts) > maxAdditionalHostsLength) {
@@ -229,6 +240,7 @@ const DefaultPageSettingsForm = ({
                         <PageIntegrationFields
                             key={pageKey}
                             config={{ ...defaultPageConfig, ...page.overrides }}
+                            baseline={defaultPageConfig}
                             additionalControls={additionalControls}
                             showExtendedFields={extensionSupportsExtendedPageSettings}
                             onChange={handleOverrideFieldChanged}

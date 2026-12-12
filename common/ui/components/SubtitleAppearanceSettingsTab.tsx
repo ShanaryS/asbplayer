@@ -25,6 +25,7 @@ import {
     maxSubtitlesWidth,
     subtitlesWidthUnits,
     textSubtitleSettingsAreDirty,
+    textSubtitleSettingsDifferingTracks,
     textSubtitleSettingsForTrack,
 } from '@project/common/settings';
 import Typography from '@mui/material/Typography';
@@ -43,6 +44,9 @@ import NumericSettingInput from '@project/common/ui/components/NumericSettingInp
 import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabelWithHoverEffect';
 import SettingsSection from '@project/common/ui/components/SettingsSection';
 import KeyboardShortcutLink from '@project/common/ui/components/KeyboardShortcutLink';
+import BaselineDifferenceDot, {
+    BaselineDifferenceTrackNumbers,
+} from '@project/common/ui/components/BaselineDifference';
 
 // Chromium exposes CSS properties as own keys of the style object, while Firefox defines them on its prototype,
 // where Object.keys() can't see them. Enumerate inherited keys too, keeping camelCase property names (the form
@@ -64,11 +68,12 @@ const cssStyles = (() => {
 
 interface AddCustomStyleProps {
     styleKey: string;
+    labelAdornment: React.ReactNode;
     onStyleKey: (styleKey: string) => void;
     onAddCustomStyle: (styleKey: string) => void;
 }
 
-function AddCustomStyle({ styleKey, onStyleKey, onAddCustomStyle }: AddCustomStyleProps) {
+function AddCustomStyle({ styleKey, labelAdornment, onStyleKey, onAddCustomStyle }: AddCustomStyleProps) {
     const { t } = useTranslation();
     return (
         <Autocomplete
@@ -86,7 +91,12 @@ function AddCustomStyle({ styleKey, onStyleKey, onAddCustomStyle }: AddCustomSty
             renderInput={(params) => (
                 <SettingsTextField
                     placeholder={t('settings.styleKey')}
-                    label={t('settings.addCustomCss')}
+                    label={
+                        <>
+                            {t('settings.addCustomCss')}
+                            {labelAdornment}
+                        </>
+                    }
                     color="primary"
                     {...params}
                     InputProps={{
@@ -258,12 +268,28 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
     const selectedSubtitleAppearanceTrackIsDirty =
         selectedSubtitleAppearanceTrack !== undefined &&
         textSubtitleSettingsAreDirty(settings, selectedSubtitleAppearanceTrack);
+    const differingTracksBySetting = textSubtitleSettingsDifferingTracks(settings);
+    const differingTracks = [...new Set(Object.values(differingTracksBySetting).flat())];
+    // Track 0 lists the tracks that differ from it, and other tracks mark the settings that differ from track 0
+    const baselineDifference = (key: keyof TextSubtitleSettings) => {
+        if (selectedSubtitleAppearanceTrack === undefined) {
+            return null;
+        }
+
+        const tracks = differingTracksBySetting[key];
+        return selectedSubtitleAppearanceTrack === 0 ? (
+            <BaselineDifferenceTrackNumbers trackNumbers={tracks.map((track) => track + 1)} />
+        ) : (
+            <BaselineDifferenceDot differs={tracks.includes(selectedSubtitleAppearanceTrack)} />
+        );
+    };
     return (
         <Stack spacing={1}>
             {(!extensionInstalled || extensionSupportsTrackSpecificSettings) && (
                 <>
                     <SubtitleAppearanceTrackSelector
                         track={selectedSubtitleAppearanceTrack === undefined ? 'all' : selectedSubtitleAppearanceTrack}
+                        differingTracks={differingTracks}
                         onTrackSelected={(t) => setSelectedSubtitleAppearanceTrack(t === 'all' ? undefined : t)}
                     />
                     {selectedSubtitleAppearanceTrack !== undefined && (
@@ -286,7 +312,12 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
             <SettingsSection>{t('settings.styling')}</SettingsSection>
             {subtitleColor !== undefined && (
                 <ColorPickerField
-                    label={t('settings.subtitleColor')}
+                    label={
+                        <>
+                            {t('settings.subtitleColor')}
+                            {baselineDifference('subtitleColor')}
+                        </>
+                    }
                     fullWidth
                     value={subtitleColor}
                     onChange={(hex) => handleSubtitleTextSettingChanged('subtitleColor', hex)}
@@ -294,7 +325,12 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
             )}
             {subtitleSize !== undefined && (
                 <NumericSettingInput
-                    label={t('settings.subtitleSize')}
+                    label={
+                        <>
+                            {t('settings.subtitleSize')}
+                            {baselineDifference('subtitleSize')}
+                        </>
+                    }
                     fullWidth
                     value={subtitleSize}
                     color="primary"
@@ -311,6 +347,7 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
                 <>
                     <Typography variant="subtitle2" color="textSecondary">
                         {t('settings.subtitleThickness')}
+                        {baselineDifference('subtitleThickness')}
                     </Typography>
                     <Slider
                         color="primary"
@@ -328,7 +365,12 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
             )}
             {subtitleOutlineColor !== undefined && (
                 <ColorPickerField
-                    label={t('settings.subtitleOutlineColor')}
+                    label={
+                        <>
+                            {t('settings.subtitleOutlineColor')}
+                            {baselineDifference('subtitleOutlineColor')}
+                        </>
+                    }
                     fullWidth
                     value={subtitleOutlineColor}
                     onChange={(hex) => handleSubtitleTextSettingChanged('subtitleOutlineColor', hex)}
@@ -336,7 +378,12 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
             )}
             {subtitleOutlineThickness !== undefined && (
                 <NumericSettingInput
-                    label={t('settings.subtitleOutlineThickness')}
+                    label={
+                        <>
+                            {t('settings.subtitleOutlineThickness')}
+                            {baselineDifference('subtitleOutlineThickness')}
+                        </>
+                    }
                     helperText={t('settings.subtitleOutlineThicknessHelperText')}
                     fullWidth
                     value={subtitleOutlineThickness}
@@ -352,7 +399,12 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
             )}
             {subtitleShadowColor !== undefined && (
                 <ColorPickerField
-                    label={t('settings.subtitleShadowColor')}
+                    label={
+                        <>
+                            {t('settings.subtitleShadowColor')}
+                            {baselineDifference('subtitleShadowColor')}
+                        </>
+                    }
                     fullWidth
                     value={subtitleShadowColor}
                     onChange={(hex) => handleSubtitleTextSettingChanged('subtitleShadowColor', hex)}
@@ -360,7 +412,12 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
             )}
             {subtitleShadowThickness !== undefined && (
                 <NumericSettingInput
-                    label={t('settings.subtitleShadowThickness')}
+                    label={
+                        <>
+                            {t('settings.subtitleShadowThickness')}
+                            {baselineDifference('subtitleShadowThickness')}
+                        </>
+                    }
                     fullWidth
                     value={subtitleShadowThickness}
                     onValueChange={(value) => handleSubtitleTextSettingChanged('subtitleShadowThickness', value)}
@@ -375,7 +432,12 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
             )}
             {subtitleBackgroundColor !== undefined && (
                 <ColorPickerField
-                    label={t('settings.subtitleBackgroundColor')}
+                    label={
+                        <>
+                            {t('settings.subtitleBackgroundColor')}
+                            {baselineDifference('subtitleBackgroundColor')}
+                        </>
+                    }
                     fullWidth
                     value={subtitleBackgroundColor}
                     onChange={(hex) => handleSubtitleTextSettingChanged('subtitleBackgroundColor', hex)}
@@ -383,7 +445,12 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
             )}
             {subtitleBackgroundOpacity !== undefined && (
                 <NumericSettingInput
-                    label={t('settings.subtitleBackgroundOpacity')}
+                    label={
+                        <>
+                            {t('settings.subtitleBackgroundOpacity')}
+                            {baselineDifference('subtitleBackgroundOpacity')}
+                        </>
+                    }
                     fullWidth
                     slotProps={{
                         htmlInput: {
@@ -399,7 +466,10 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
             )}
             {subtitleFontFamily !== undefined && (
                 <FormControl fullWidth>
-                    <FormLabel>{t('settings.subtitleFontFamily')}</FormLabel>
+                    <FormLabel>
+                        {t('settings.subtitleFontFamily')}
+                        {baselineDifference('subtitleFontFamily')}
+                    </FormLabel>
                     <SettingsTextField
                         type="text"
                         select={localFontFamilies.length > 0}
@@ -460,6 +530,7 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
                     })}
                     <AddCustomStyle
                         styleKey={currentStyleKey}
+                        labelAdornment={baselineDifference('subtitleCustomStyles')}
                         onStyleKey={setCurrentStyleKey}
                         onAddCustomStyle={(styleKey) =>
                             handleSubtitleTextSettingChanged('subtitleCustomStyles', [
@@ -482,7 +553,12 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
                                 }}
                             />
                         }
-                        label={t('settings.subtitleBlur')}
+                        label={
+                            <>
+                                {t('settings.subtitleBlur')}
+                                {baselineDifference('subtitleBlur')}
+                            </>
+                        }
                         labelPlacement="start"
                     />
                 </Tooltip>
@@ -509,7 +585,10 @@ const SubtitleAppearanceSettingsTab: React.FC<Props> = ({
             <SettingsSection>{t('settings.layout')}</SettingsSection>
             {subtitleAlignment !== undefined && (
                 <FormControl>
-                    <FormLabel component="legend">{t('settings.subtitleAlignment')}</FormLabel>
+                    <FormLabel component="legend">
+                        {t('settings.subtitleAlignment')}
+                        {baselineDifference('subtitleAlignment')}
+                    </FormLabel>
                     <RadioGroup row>
                         <LabelWithHoverEffect
                             control={

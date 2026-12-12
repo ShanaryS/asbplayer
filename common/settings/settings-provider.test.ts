@@ -9,6 +9,7 @@ import {
     dictionaryPlaybackFeatures,
     isSaveOnlySettings,
     saveOnlySettings,
+    textSubtitleSettingsDifferingTracks,
     textSubtitleSettingsForTrack,
 } from '@project/common/settings';
 import { describe, expect, it } from 'vitest';
@@ -315,6 +316,26 @@ it('targets correct values for text subtitle ', () => {
         subtitleAlignment: 'bottom',
         subtitleCustomStyles: [],
     });
+});
+
+it('lists the tracks whose text settings differ from track 1', () => {
+    const differingTracks = textSubtitleSettingsDifferingTracks({
+        ...subtitleSettings,
+        subtitleTracksV2: [
+            { ...subtitleSettings.subtitleTracksV2[0], subtitleSize: 40 },
+            {
+                ...subtitleSettings.subtitleTracksV2[0],
+                subtitleBlur: false,
+                subtitleSize: 40,
+                subtitleCustomStyles: [{ key: 'opacity', value: '0.5' }],
+            },
+        ],
+    });
+
+    expect(differingTracks.subtitleBlur).toEqual([1]);
+    expect(differingTracks.subtitleSize).toEqual([1, 2]);
+    expect(differingTracks.subtitleCustomStyles).toEqual([2]);
+    expect(differingTracks.subtitleColor).toEqual([]);
 });
 
 describe('streamingPages consistency', () => {

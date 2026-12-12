@@ -530,6 +530,7 @@
         "allSubtitleTracks": "Tout",
         "subtitleTrackChoice": "Piste {{trackNumber}}",
         "subtitleTrackSelectorHelper": "Modifie les paramètres pour TOUTES les pistes. Les paramètres qui ont déjà des valeurs spécifiques à une piste sont masqués.",
+        "differsFromBaseline": "Differs from baseline",
         "subtitleBlurDescription": "Masque les pistes de sous-titres sélectionnées en les floutant. Le flou est supprimé au survol de la souris.",
         "tabName": "Nom de l'onglet",
         "subtitleRegexFilter": "Filtre regex des sous-titres",

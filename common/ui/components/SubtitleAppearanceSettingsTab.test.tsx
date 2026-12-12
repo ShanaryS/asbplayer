@@ -4,8 +4,8 @@ import type { Root } from 'react-dom/client';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SubtitleAppearanceSettingsTab from '@project/common/ui/components/SubtitleAppearanceSettingsTab';
-import type { AsbplayerSettings } from '@project/common/settings';
-import { defaultSettings } from '@project/common/settings';
+import type { AsbplayerSettings, TextSubtitleSettings } from '@project/common/settings';
+import { defaultSettings, textSubtitleSettingsForTrack } from '@project/common/settings';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -177,5 +177,74 @@ describe('SubtitleAppearanceSettingsTab subtitles width', () => {
         act(() => setInputValue(input, '12000'));
 
         expect(onSettingChanged).not.toHaveBeenCalled();
+    });
+});
+
+describe('SubtitleAppearanceSettingsTab track differences', () => {
+    let container: HTMLDivElement;
+    let root: Root;
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+    });
+
+    const renderTab = (settings: AsbplayerSettings) => {
+        act(() => {
+            root.render(
+                <ThemeProvider theme={theme}>
+                    <SubtitleAppearanceSettingsTab
+                        settings={settings}
+                        onSettingChanged={async () => {}}
+                        onSettingsChanged={() => {}}
+                        localFontsAvailable={false}
+                        localFontFamilies={[]}
+                        onUnlockLocalFonts={() => {}}
+                        onViewKeyboardShortcuts={() => {}}
+                    />
+                </ThemeProvider>
+            );
+        });
+    };
+
+    const selectTrack = (track: number) => {
+        act(() => {
+            container.querySelector('[role="combobox"]')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        });
+        act(() => document.querySelector<HTMLElement>(`[role="option"][data-value="${track}"]`)!.click());
+    };
+
+    const label = (text: string) =>
+        Array.from(container.querySelectorAll('label')).find((label) => label.textContent?.startsWith(text))!;
+
+    const dotsIn = (element: Element) => element.querySelectorAll('[aria-label="settings.differsFromBaseline"]');
+
+    it('lists differing tracks on track 1 and marks the differing settings on those tracks', () => {
+        const trackSettings = textSubtitleSettingsForTrack(defaultSettings, 0) as TextSubtitleSettings;
+        renderTab({
+            ...defaultSettings,
+            subtitleTracksV2: [trackSettings, { ...trackSettings, subtitleSize: trackSettings.subtitleSize + 4 }],
+        });
+
+        expect(dotsIn(label('settings.subtitleTrack'))).toHaveLength(1);
+
+        selectTrack(0);
+        const trackNumbers = label('settings.subtitleSize').querySelector('sup')!;
+        expect(trackNumbers.textContent).toBe('3');
+        expect(trackNumbers.getAttribute('aria-label')).toBe('settings.subtitleTrackChoice');
+        expect(label('settings.subtitleColor').querySelector('sup')).toBeNull();
+
+        selectTrack(2);
+        expect(dotsIn(label('settings.subtitleSize'))).toHaveLength(1);
+        expect(dotsIn(label('settings.subtitleColor'))).toHaveLength(0);
+
+        selectTrack(1);
+        expect(dotsIn(label('settings.subtitleSize'))).toHaveLength(0);
     });
 });

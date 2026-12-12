@@ -148,6 +148,8 @@ At the bottom of **Anki Export Dialog** there's a slider which can be used to ad
 
 asbplayer can load multiple subtitle tracks simultaneously. This dropdown selects the track(s) to which the settings below will apply. The default selection is "All." Modifying any appearance setting with "All" selected, modifies that setting for all tracks simultaneously. When you configure a track-specific value for a setting, that setting disappears from the "All" page.
 
+Track 1 is the baseline for the other tracks. On Track 2 or Track 3, a dot marks each setting that differs from Track 1. On Track 1, superscript track numbers beside a setting show which tracks differ from it. The dropdown and each differing track in it also show a dot.
+
 ### Subtitle preview {#subtitle-preview}
 
 Preview and edit the subtitle text used to show the effect of the appearance settings.
@@ -920,7 +922,7 @@ When automatic subtitle loading fails, prompt before trying to load detected sub
 
 ## <a href={new URL('?view=settings#streaming-video', project.urls.app).href}>Streaming video > Pages</a> {#pages}
 
-Settings for page-specific integrations like YouTube, Netflix, etc. asbplayer has pre-configured default settings for each page. The pages section allows those defaults to be modified, including additional hosts, path/hash regexes, preferred or ignored video CSS selectors, shadow root video search, blank `src` binding, treating video `src` changes as a new video, and auto-sync filters.
+Settings for page-specific integrations like YouTube, Netflix, etc. asbplayer has pre-configured default settings for each page. The pages section allows those defaults to be modified, including additional hosts, path/hash regexes, preferred or ignored video CSS selectors, shadow root video search, blank `src` binding, treating video `src` changes as a new video, and auto-sync filters. A dot marks each modified page in the list and each setting that differs from the page's default.
 
 ### Target language codes for machine translation (YouTube only) {#youtube-translation-languages}
 

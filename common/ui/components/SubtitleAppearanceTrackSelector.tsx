@@ -1,17 +1,20 @@
 import MenuItem from '@mui/material/MenuItem';
 import { useTranslation } from 'react-i18next';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
+import BaselineDifferenceDot from '@project/common/ui/components/BaselineDifference';
 
 const maxTracks = 3;
 
 interface Props {
     track: Track;
+    /** 0-based tracks with a setting that differs from track 0. */
+    differingTracks: readonly number[];
     onTrackSelected: (track: Track) => void;
 }
 
 type Track = number | 'all';
 
-export default function SubtitleAppearanceTrackSelector({ track, onTrackSelected }: Props) {
+export default function SubtitleAppearanceTrackSelector({ track, differingTracks, onTrackSelected }: Props) {
     const { t } = useTranslation();
 
     return (
@@ -22,7 +25,12 @@ export default function SubtitleAppearanceTrackSelector({ track, onTrackSelected
                 color="primary"
                 variant="outlined"
                 size="small"
-                label={t('settings.subtitleTrack')}
+                label={
+                    <>
+                        {t('settings.subtitleTrack')}
+                        <BaselineDifferenceDot differs={differingTracks.length > 0} />
+                    </>
+                }
                 helperText={track === 'all' ? t('settings.subtitleTrackSelectorHelper') : undefined}
                 value={track}
                 onChange={(e) =>
@@ -34,6 +42,7 @@ export default function SubtitleAppearanceTrackSelector({ track, onTrackSelected
                     return (
                         <MenuItem key={i} value={i}>
                             {t('settings.subtitleTrackChoice', { trackNumber: i + 1 })}
+                            <BaselineDifferenceDot differs={differingTracks.includes(i)} />
                         </MenuItem>
                     );
                 })}

@@ -1,4 +1,4 @@
-import type { FfmpegSession } from '@project/ffmpeg';
+import type { FfmpegRuntime, FfmpegSession } from '@project/ffmpeg/session';
 import { FfmpegError } from '@project/ffmpeg/session';
 import { finalizeWebmAudio, webmOpusMimeType } from '@project/common/audio-transcode/webm-audio';
 import { asbTrace } from '@project/common/util/log';
@@ -8,7 +8,13 @@ import type {
     OnDemandAudioStreamOptions,
 } from '@project/common/audio-transcode';
 
-const concatArrayBuffers = (buffers: readonly ArrayBuffer[]): ArrayBuffer => {
+export interface AcquiredFfmpegRuntime {
+    readonly sessionId: string;
+    readonly runtime: FfmpegRuntime;
+    release(): void;
+}
+
+export const concatArrayBuffers = (buffers: readonly ArrayBuffer[]): ArrayBuffer => {
     if (!buffers.length) return new ArrayBuffer(0);
     if (buffers.length === 1) return buffers[0];
     const total = buffers.reduce((sum, buffer) => sum + buffer.byteLength, 0);
@@ -26,22 +32,22 @@ export const openAudioStreamTrack = async ({
     file,
     fileId,
     trackIndex,
-    createSession,
+    acquireRuntime,
     signal,
 }: OnDemandAudioStreamOptions & {
-    createSession: (options: { signal: AbortSignal }) => FfmpegSession;
+    acquireRuntime: (signal: AbortSignal) => Promise<AcquiredFfmpegRuntime>;
 }): Promise<OnDemandAudioStream> => {
     signal.throwIfAborted();
     const owner = new AbortController();
     const onAbort = () => owner.abort(signal.reason);
     signal.addEventListener('abort', onAbort, { once: true });
-    const session = createSession({ signal: owner.signal });
+    let acquired: AcquiredFfmpegRuntime | undefined;
     let handle: number | undefined;
     try {
-        const runtime = await session.load({ signal: owner.signal });
+        acquired = await acquireRuntime(owner.signal);
         owner.signal.throwIfAborted();
         const initChunks: ArrayBuffer[] = [];
-        const info = await runtime.openAudioStream({
+        const info = await acquired.runtime.openAudioStream({
             input: file,
             trackIndex,
             signal: owner.signal,
@@ -49,24 +55,30 @@ export const openAudioStreamTrack = async ({
         });
         handle = info.handle;
         asbTrace('audio/transcode', 'Opened on-demand audio stream', {
-            sessionId: session.id,
+            sessionId: acquired.sessionId,
             fileId,
             trackIndex,
             durationSec: info.duration,
             mimeType: info.mimeType,
         });
         let disposed = false;
+        const runtime = acquired.runtime;
+        const release = acquired.release;
         const dispose = () => {
             if (disposed) return;
             disposed = true;
             signal.removeEventListener('abort', onAbort);
-            if (handle !== undefined) {
-                const closing = handle;
-                handle = undefined;
-                void runtime.closeAudioStream({ handle: closing }).catch(() => {});
-            }
+            const closing = handle;
+            handle = undefined;
             owner.abort();
-            session.dispose();
+            if (closing !== undefined) {
+                void runtime
+                    .closeAudioStream({ handle: closing })
+                    .catch(() => {})
+                    .finally(release);
+            } else {
+                release();
+            }
         };
         return {
             durationSec: info.duration,
@@ -94,7 +106,7 @@ export const openAudioStreamTrack = async ({
     } catch (error) {
         signal.removeEventListener('abort', onAbort);
         owner.abort();
-        session.dispose();
+        acquired?.release();
         throw error;
     }
 };

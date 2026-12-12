@@ -14,7 +14,7 @@ it('opens an on-demand audio stream without reading the whole File, reads chunks
         file,
         fileId,
         trackIndex: 0,
-        createSession: host.createSession,
+        acquireRuntime: host.acquireRuntime,
         signal: owner.signal,
     });
     expect(stream.durationSec).toBe(5);
@@ -60,7 +60,7 @@ it('does not create a session for an already cancelled request', async () => {
             file,
             fileId,
             trackIndex: 0,
-            createSession: host.createSession,
+            acquireRuntime: host.acquireRuntime,
             signal: owner.signal,
         })
     ).rejects.toMatchObject({ name: 'AbortError' });
@@ -75,7 +75,7 @@ it('releases a failed stream open and allows retry with a fresh session', async 
             file,
             fileId,
             trackIndex: 0,
-            createSession: host.createSession,
+            acquireRuntime: host.acquireRuntime,
             signal: new AbortController().signal,
         })
     ).rejects.toThrow('Unable to decode media');
@@ -86,7 +86,7 @@ it('releases a failed stream open and allows retry with a fresh session', async 
         file,
         fileId,
         trackIndex: 0,
-        createSession: host.createSession,
+        acquireRuntime: host.acquireRuntime,
         signal: new AbortController().signal,
     });
     expect(stream.mimeType).toBe('audio/webm; codecs="opus"');

@@ -487,6 +487,7 @@ describe('audio track discovery', () => {
             Array.from({ length: count }, (_, trackIndex) => ({
                 trackIndex,
                 codec: trackIndex === 0 ? 'aac' : 'a_unlisted',
+                isDefault: true,
                 language: 'jpn',
                 title: 'Commentary',
             }))
@@ -536,7 +537,7 @@ describe('audio track discovery', () => {
             { trackIndex: 1, codec: 'dts' },
         ]);
         expect(await probeAudioTracks(blobOf(matroskaFile({ audioCodecIds: ['A_ALAC'] })))).toEqual([
-            { trackIndex: 0, codec: 'alac', language: 'eng' },
+            { trackIndex: 0, codec: 'alac', isDefault: true, language: 'eng' },
         ]);
     });
 });

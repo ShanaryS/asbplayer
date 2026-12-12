@@ -11,6 +11,9 @@ import type {
     AudioTrackSelectedToVideoMessage,
     TranscodedAudioPayload,
     TranscodedAudioToVideoMessage,
+    RemuxedVideoPayload,
+    RemuxedVideoToVideoMessage,
+    VideoRemuxFailedFromVideoMessage,
     AudioBufferedFromVideoMessage,
     CardTextFieldValues,
     CopyMessage,
@@ -115,6 +118,8 @@ export default class VideoChannel {
         [];
     audioSeekableRange?: { readonly start: number; readonly end: number };
     private latestTranscodedAudio?: TranscodedAudioToVideoMessage;
+    private videoRemuxFailedCallbacks: ((remuxId: number) => void)[] = [];
+    private latestRemuxedVideo?: RemuxedVideoToVideoMessage;
     selectedAudioTrack?: string;
     playModes: Set<PlayMode>;
     duration: number;
@@ -183,6 +188,15 @@ export default class VideoChannel {
                 }
                 case 'requestTranscodedAudio': {
                     if (this.latestTranscodedAudio) this.protocol.postMessage(this.latestTranscodedAudio);
+                    break;
+                }
+                case 'videoRemuxFailed': {
+                    const { remuxId } = event.data as VideoRemuxFailedFromVideoMessage;
+                    for (const callback of this.videoRemuxFailedCallbacks) callback(remuxId);
+                    break;
+                }
+                case 'requestRemuxedVideo': {
+                    if (this.latestRemuxedVideo) this.protocol.postMessage(this.latestRemuxedVideo);
                     break;
                 }
                 case 'audioBuffered': {
@@ -601,6 +615,17 @@ export default class VideoChannel {
         this.protocol.postMessage(message);
     }
 
+    onVideoRemuxFailed(callback: (remuxId: number) => void) {
+        this.videoRemuxFailedCallbacks.push(callback);
+        return () => this._remove(callback, this.videoRemuxFailedCallbacks);
+    }
+
+    remuxedVideo(payload: RemuxedVideoPayload) {
+        const message: RemuxedVideoToVideoMessage = { command: 'remuxedVideo', ...payload };
+        this.latestRemuxedVideo = message;
+        this.protocol.postMessage(message);
+    }
+
     subtitles(subtitles: SubtitleModel[], subtitleFileNames: string[]) {
         this.protocol.postMessage({
             command: 'subtitles',
@@ -947,6 +972,8 @@ export default class VideoChannel {
         this.audioConversionFailedCallbacks = [];
         this.audioBufferedCallbacks = [];
         this.latestTranscodedAudio = undefined;
+        this.videoRemuxFailedCallbacks = [];
+        this.latestRemuxedVideo = undefined;
         this.playCallbacks = [];
         this.pauseCallbacks = [];
         this.playbackStateCallbacks = [];

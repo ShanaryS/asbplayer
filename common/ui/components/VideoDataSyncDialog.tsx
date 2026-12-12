@@ -208,6 +208,8 @@ interface Props {
     suggestedName: string;
     audioTracks?: readonly ProbedAudioTrack[];
     audioTrackIndex?: number;
+    /** Remuxed video has no native audio track; require an explicit audio track choice. */
+    requireAudioTrackSelection?: boolean;
     subtitleTracks: VideoDataSubtitleTrack[];
     selectedSubtitleTrackIds: readonly string[];
     defaultCheckboxState: boolean;
@@ -248,6 +250,7 @@ export default function VideoDataSyncDialog({
     suggestedName,
     audioTracks,
     audioTrackIndex,
+    requireAudioTrackSelection = false,
     subtitleTracks,
     selectedSubtitleTrackIds,
     defaultCheckboxState,
@@ -277,10 +280,18 @@ export default function VideoDataSyncDialog({
 }: Props) {
     const { t } = useTranslation();
     const [name, setName] = useState('');
-    const [selectedAudioTrackIndex, setSelectedAudioTrackIndex] = useState(audioTrackIndex);
+    const defaultAudioTrackIndex =
+        audioTracks?.find((track) => track.isDefault)?.trackIndex ?? audioTracks?.[0]?.trackIndex;
+    const [selectedAudioTrackIndex, setSelectedAudioTrackIndex] = useState(
+        audioTrackIndex ?? (requireAudioTrackSelection ? defaultAudioTrackIndex : undefined)
+    );
     useEffect(() => {
-        if (open) setSelectedAudioTrackIndex(audioTrackIndex);
-    }, [open, audioTrackIndex, audioTracks]);
+        if (open) {
+            setSelectedAudioTrackIndex(
+                audioTrackIndex ?? (requireAudioTrackSelection ? defaultAudioTrackIndex : undefined)
+            );
+        }
+    }, [open, audioTrackIndex, audioTracks, requireAudioTrackSelection, defaultAudioTrackIndex]);
     const [shouldRememberTrackChoices, setShouldRememberTrackChoices] = useState(false);
     const [genericSubtitleParserChanged, setGenericSubtitleParserChanged] = useState(false);
     const trimmedName = name.trim();
@@ -331,11 +342,13 @@ export default function VideoDataSyncDialog({
 
     function handleOkButtonClick() {
         const selectedSubtitleTracks: ConfirmedVideoDataSubtitleTrack[] = allSelectedSubtitleTracks();
-        onConfirm(
-            selectedSubtitleTracks,
-            shouldRememberTrackChoices,
-            audioTracks?.length === 1 ? undefined : selectedAudioTrackIndex
-        );
+        const confirmedAudioTrackIndex =
+            audioTracks?.length === 1
+                ? undefined
+                : requireAudioTrackSelection
+                  ? (selectedAudioTrackIndex ?? defaultAudioTrackIndex)
+                  : selectedAudioTrackIndex;
+        onConfirm(selectedSubtitleTracks, shouldRememberTrackChoices, confirmedAudioTrackIndex);
     }
 
     function handleRememberTrackChoices() {
@@ -653,7 +666,10 @@ export default function VideoDataSyncDialog({
                                             value={
                                                 audioTracks.length === 1
                                                     ? audioTracks[0].trackIndex
-                                                    : (selectedAudioTrackIndex ?? '')
+                                                    : (selectedAudioTrackIndex ??
+                                                      (requireAudioTrackSelection
+                                                          ? (defaultAudioTrackIndex ?? '')
+                                                          : ''))
                                             }
                                             disabled={isLoading || disabled}
                                             onChange={(event) =>
@@ -669,7 +685,7 @@ export default function VideoDataSyncDialog({
                                             }}
                                             InputLabelProps={{ shrink: true }}
                                         >
-                                            {audioTracks.length > 1 && (
+                                            {audioTracks.length > 1 && !requireAudioTrackSelection && (
                                                 <MenuItem value="">{t('settings.defaultProfile')}</MenuItem>
                                             )}
                                             {audioTracks.map((track) => (

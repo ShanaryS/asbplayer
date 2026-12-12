@@ -124,6 +124,8 @@ export interface FileModel {
     readonly audioTrack?: string;
     /** Session-scoped converted prefix captured when this card was mined. */
     readonly transcodedAudio?: TranscodedAudioModel;
+    /** Session-scoped key for on-demand FFmpeg 1-GOP screenshot capture of remuxed video. */
+    readonly remuxKey?: string;
 }
 
 /** Converted audio source metadata captured when an audio clip is created. */

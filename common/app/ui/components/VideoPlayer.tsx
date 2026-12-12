@@ -6,6 +6,14 @@ import {
 } from '@project/common/audio-clip/audio-clip-source';
 import { canMineWithAudio, usesConvertedAudio } from '@project/common/audio-transcode';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
+import type { VideoRemuxHost } from '@project/common/video-remux';
+import {
+    registerFfmpegVideoScreenshotSource,
+    unregisterFfmpegVideoScreenshotSource,
+} from '@project/common/video-remux';
+import { combinedBufferedRange } from '@project/common/audio-transcode/media-source-window';
+import type { MediaBufferedRange, MediaBufferPlanQuery } from '@project/common/audio-transcode/media-source-window';
+import { useRemuxedVideoStream } from '@project/common/app/ui/hooks/use-remuxed-video-stream';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { isIOS, isMobile } from 'react-device-detect';
@@ -22,6 +30,7 @@ import type {
     ControlType,
     IndexedSubtitleModel,
     PlaybackState,
+    RemuxedVideoPayload,
 } from '@project/common';
 
 import {
@@ -106,7 +115,6 @@ import MuiAlert from '@mui/material/Alert';
 import type { AlertNotification } from '@project/common/app/ui/components/Alert';
 import { useStreamingAudio } from '@project/common/app/ui/hooks/use-streaming-audio';
 import { useVideoLoadNotifications } from '@project/common/app/ui/hooks/use-video-load-notifications';
-import type { MediaBufferedRange, MediaBufferPlanQuery } from '@project/common/audio-transcode/media-source-window';
 import type { TranscodedAudioPayload } from '@project/common/protocol/message';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
@@ -427,10 +435,12 @@ interface Props {
     extension: ChromeExtension;
     supportsDictionaryPlayback: boolean;
     audioTranscodeHost?: AudioTranscodeHost;
+    videoRemuxHost?: VideoRemuxHost;
     videoFile: string;
     artworkUrl: string;
     channel: string;
     popOut: boolean;
+    remux?: boolean;
     miningContext: MiningContext;
     ankiDialogOpen: boolean;
     seekRequest?: SeekRequest;
@@ -438,6 +448,7 @@ interface Props {
         videoFileUrl: string,
         videoFileName: string,
         transcodedAudio: FileModel['transcodedAudio'],
+        remuxKey: string | undefined,
         selectedAudioTrack: string | undefined,
         playbackRate: number,
         subtitle: SubtitleModel,
@@ -488,10 +499,12 @@ export default function VideoPlayer({
     extension,
     supportsDictionaryPlayback,
     audioTranscodeHost,
+    videoRemuxHost,
     videoFile,
     artworkUrl,
     channel,
     popOut,
+    remux = false,
     miningContext,
     ankiDialogOpen,
     seekRequest,
@@ -521,7 +534,8 @@ export default function VideoPlayer({
     const convertedAudioInUse = usesConvertedAudio(convertedAudio.state);
     const convertedAudioRef = useRef(convertedAudio);
     convertedAudioRef.current = convertedAudio;
-    const [audioSeekableRange, setAudioSeekableRange] = useState<MediaBufferedRange>();
+    const [audioBufferedRange, setAudioBufferedRange] = useState<MediaBufferedRange>();
+    const [videoBufferedRange, setVideoBufferedRange] = useState<MediaBufferedRange>();
     const [externalAudio, setExternalAudio] = useState<HTMLAudioElement | null>(null);
     const externalAudioRefCallback = useCallback((element: HTMLAudioElement | null) => {
         setExternalAudio(element);
@@ -539,17 +553,52 @@ export default function VideoPlayer({
         (currentSec: number, query: MediaBufferPlanQuery) => playbackEngineRef.current?.bufferPlan(currentSec, query),
         []
     );
+    const [remuxedVideo, setRemuxedVideo] = useState<RemuxedVideoPayload>({ state: 'idle' });
+    const remuxedVideoRef = useRef(remuxedVideo);
+    remuxedVideoRef.current = remuxedVideo;
+    const remuxedVideoInUse = remux || remuxedVideo.state === 'remuxing';
+    const remuxedVideoUrl = useRemuxedVideoStream({
+        remux: remuxedVideo,
+        video,
+        videoRemuxHost,
+        getBufferPlan,
+        onBuffered: setVideoBufferedRange,
+        onError: (remuxId) => playerChannel.videoRemuxFailed(remuxId),
+    });
+    useEffect(() => {
+        if (remuxedVideo.state !== 'remuxing' || !videoRemuxHost) return;
+        const { remuxKey, file, trackIndex } = remuxedVideo;
+        registerFfmpegVideoScreenshotSource(remuxKey, {
+            file,
+            trackIndex,
+            remuxGop: videoRemuxHost.remuxVideoGop,
+            liveVideo: () => videoRef.current,
+        });
+        return () => unregisterFfmpegVideoScreenshotSource(remuxKey);
+    }, [remuxedVideo, videoRemuxHost]);
     const audioFile = useStreamingAudio({
         conversion: convertedAudio,
         audioElement: externalAudio,
         audioTranscodeHost,
         getBufferPlan,
-        onBuffered: (range) => {
-            setAudioSeekableRange(range);
-            playerChannel.audioBuffered(range);
-        },
+        onBuffered: setAudioBufferedRange,
         onError: (conversionId) => playerChannel.audioConversionFailed(conversionId),
     });
+    const bufferedRange = combinedBufferedRange(
+        convertedAudio.state === 'on-demand',
+        audioBufferedRange,
+        remuxedVideo.state === 'remuxing',
+        videoBufferedRange
+    );
+    const bufferedStart = bufferedRange?.start;
+    const bufferedEnd = bufferedRange?.end;
+    useEffect(() => {
+        playerChannel.audioBuffered(
+            bufferedStart !== undefined && bufferedEnd !== undefined
+                ? { start: bufferedStart, end: bufferedEnd }
+                : undefined
+        );
+    }, [playerChannel, bufferedStart, bufferedEnd]);
     useEffect(() => {
         if (convertedAudio.state !== 'on-demand' || !audioTranscodeHost?.clipAudio) return;
         const { clipKey, file, trackIndex } = convertedAudio;
@@ -596,6 +645,7 @@ export default function VideoPlayer({
         video,
         source: videoFile,
         conversion: convertedAudio,
+        remux: remuxedVideo,
         deferLoadDetection: showIosPlayOverlay,
     });
     const [offset, setOffset] = useState<number>(0);
@@ -1248,6 +1298,11 @@ export default function VideoPlayer({
             setConvertedAudio(audio);
         });
 
+        playerChannel.onRemuxedVideo((video) => {
+            remuxedVideoRef.current = video;
+            setRemuxedVideo(video);
+        });
+
         playerChannel.onClose(() => {
             asbTrace('playback/video-player', 'Received player-channel close command');
             playerChannel.close();
@@ -1329,6 +1384,7 @@ export default function VideoPlayer({
 
         setPlayerChannelSubscribed(true);
         playerChannel.requestTranscodedAudio(); // Initial conversion updates can precede this frame's listener, even before video metadata exists.
+        playerChannel.requestRemuxedVideo();
         playerChannel.playModes(playbackEngineRef.current?.playbackModes ?? new Set([PlayMode.normal]));
         asbTrace('playback/video-player', 'Player channel subscribed');
         return () => {
@@ -1420,7 +1476,7 @@ export default function VideoPlayer({
 
         if (!videoPreview) return;
 
-        if (settings.thumbnailPreview) {
+        if (settings.thumbnailPreview && !remuxedVideoInUse) {
             videoPreview.src = videoFile;
             videoPreview.load();
         } else {
@@ -1428,7 +1484,7 @@ export default function VideoPlayer({
             videoPreview.removeAttribute('src');
             videoPreview.load();
         }
-    }, [settings.thumbnailPreview, videoFile, hiddenVideoReady]);
+    }, [settings.thumbnailPreview, videoFile, hiddenVideoReady, remuxedVideoInUse]);
 
     const handleSeekByTimestamp = useCallback(
         (timestampMs: number) => {
@@ -1883,6 +1939,7 @@ export default function VideoPlayer({
                             required: miningAudio.required,
                             clipKey: miningAudio.state === 'on-demand' ? miningAudio.clipKey : undefined,
                         }),
+                        remuxedVideoRef.current.state === 'remuxing' ? remuxedVideoRef.current.remuxKey : undefined,
                         selectedAudioTrack,
                         playbackRate,
                         subtitle,
@@ -2737,9 +2794,18 @@ export default function VideoPlayer({
                 {alertAnchor === 'top' && playbackAlert}
                 {videoLoadNotifications.conversion && (
                     <MuiAlert severity="info">
-                        {t('info.audioConversionStarted', {
-                            codec: convertedAudio.codecName,
-                        })}
+                        {[
+                            remuxedVideo.state === 'remuxing' &&
+                                t('info.videoAdaptationStarted', {
+                                    ext: (remuxedVideo.file.name.split('.').pop() || 'MKV').toUpperCase(),
+                                }),
+                            convertedAudio.state === 'on-demand' &&
+                                t('info.audioConversionStarted', {
+                                    codec: convertedAudio.codecName,
+                                }),
+                        ]
+                            .filter(Boolean)
+                            .join(' ')}
                     </MuiAlert>
                 )}
                 {videoLoadNotifications.loading && <MuiAlert severity="info">{t('info.videoLoadingDelayed')}</MuiAlert>}
@@ -2790,7 +2856,7 @@ export default function VideoPlayer({
                     .filter(Boolean)
                     .join(' ')}
                 ref={videoRefCallback}
-                src={videoFile}
+                src={remuxedVideoInUse ? remuxedVideoUrl : videoFile}
                 onMouseOver={handleVideoMouseOver}
             />
             {/* iOS defers loading <video> until play() and blocks programmatic muted priming when Auto-Play Video Previews is off (plus muted priming interferes with converted audio), so show a Play button until frame 0 loads. */}
@@ -2822,7 +2888,7 @@ export default function VideoPlayer({
             {/* Optional blur mask overlay; constrained to the video bounds within the player container */}
             {blurOverlayVisible && <BlurOverlay anchorRef={containerRef} containerRef={videoRef} />}
             {/* this video is for getting the seek preview below */}
-            {miscSettings.thumbnailPreview && (
+            {miscSettings.thumbnailPreview && !remuxedVideoInUse && (
                 <video
                     src={videoFile}
                     muted
@@ -2864,7 +2930,7 @@ export default function VideoPlayer({
                 onBottomControlsHeightChange={setBottomControlsHeight}
                 clock={clock}
                 length={lengthMs}
-                bufferedRange={convertedAudio.state === 'on-demand' ? audioSeekableRange : undefined}
+                bufferedRange={bufferedRange}
                 audioTracks={convertedAudio.required ? undefined : audioTracks}
                 selectedAudioTrack={selectedAudioTrack}
                 subtitlesToggle={!isMobile && subtitles && subtitles.length > 0}

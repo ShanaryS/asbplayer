@@ -13,6 +13,7 @@ export interface ProbedAudioTrack {
     /** Position among the audio tracks, matching ffmpeg's `0:a:<index>` stream specifier. */
     readonly trackIndex: number;
     readonly codec: string;
+    readonly isDefault?: boolean;
     readonly language?: string;
     readonly title?: string;
 }
@@ -115,6 +116,7 @@ const probeContainer = async (reader: ByteReader): Promise<ProbedContainer | und
                 audioTracks: tracks.map((track, trackIndex) => ({
                     trackIndex,
                     codec: codecFromMatroskaCodecId(track.codecId),
+                    isDefault: track.isDefault,
                     language: track.language,
                     title: track.title,
                 })),

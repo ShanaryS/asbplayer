@@ -1,7 +1,7 @@
 import project from '@project/common/project';
-import { webmOpusMimeType } from '@project/common/audio-transcode/webm-audio';
+import { supportsStreamingAudio } from '@project/common/audio-transcode/streaming-audio';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
-import { transcodeAudioTrack } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
+import { clipAudioTrack, openAudioStreamTrack } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
 import { extractSubtitleTracks } from '@project/common/embedded-subtitles/ffmpeg-subtitle-extractor';
 import type { SubtitleHost } from '@project/common/embedded-subtitles/subtitle-source';
 import { createFfmpegObjectUrls, createFfmpegSession, ffmpegMetadata, unpackFfmpegRuntime } from '@project/ffmpeg';
@@ -69,13 +69,9 @@ const createSession = ({ signal }: { signal: AbortSignal }) => {
 };
 
 export const webAudioTranscodeHost: AudioTranscodeHost = {
-    // Completion always switches to a Blob, including on browsers that can stream earlier with MSE.
-    supportsAudioPlayback: () => {
-        const result = document.createElement('audio').canPlayType(webmOpusMimeType);
-        asbTrace('audio/transcode', 'Browser converted audio capability check', { mimeType: webmOpusMimeType, result });
-        return result !== '';
-    },
-    transcodeAudio: (options) => transcodeAudioTrack({ ...options, createSession }),
+    supportsAudioPlayback: supportsStreamingAudio,
+    openAudioStream: (options) => openAudioStreamTrack({ ...options, createSession }),
+    clipAudio: (options) => clipAudioTrack({ ...options, createSession }),
 };
 
 export const webSubtitleHost: SubtitleHost = {

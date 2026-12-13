@@ -2,8 +2,8 @@ import { createFfmpegSession } from '@project/ffmpeg/session';
 import type { FfmpegWorker } from '@project/ffmpeg/session';
 import { ffmpegMetadata } from '@project/ffmpeg/metadata';
 import type { WorkerReply, WorkerRequest } from '@project/ffmpeg/protocol';
-import type { AudioTranscodeHost, AudioTranscodeOptions } from '@project/common/audio-transcode';
-import { transcodeAudioTrack } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
+import type { AudioClipOptions, AudioTranscodeHost, OnDemandAudioStreamOptions } from '@project/common/audio-transcode';
+import { clipAudioTrack, openAudioStreamTrack } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
 
 export const webmHeader = new Uint8Array([
     0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67, 0xff, 0x15, 0x49, 0xa9, 0x66, 0x92, 0x2a, 0xd7, 0xb1, 0x83,
@@ -14,7 +14,6 @@ export const webmHeader = new Uint8Array([
 export class TestWorker implements FfmpegWorker {
     readonly target = new EventTarget();
     active = true;
-    private outputStarted = false;
     input?: Blob;
     pending?: WorkerRequest;
     readonly started: Promise<void>;
@@ -28,7 +27,7 @@ export class TestWorker implements FfmpegWorker {
 
     postMessage(request: WorkerRequest) {
         this.pending = request;
-        if (request.operation === 'transcodeAudio') {
+        if (request.operation === 'openAudioStream' || request.operation === 'clipAudio') {
             this.input = request.input;
             this.start();
             if (!this.host.autoComplete) return;
@@ -44,12 +43,35 @@ export class TestWorker implements FfmpegWorker {
         const request = this.pending!;
         const diagnostics = { messages: [], omittedMessages: 0 };
         let reply: WorkerReply;
-        if (request.operation === 'transcodeAudio') {
+        if (request.operation === 'openAudioStream') {
             const error = this.host.error;
-            if (!error) this.chunk(new Uint8Array([1, 2, 3]).buffer);
+            if (!error) this.chunk(webmHeader.slice().buffer);
             reply = error
                 ? { ...request, ok: false, error: { code: 'native', message: error }, diagnostics }
-                : { ...request, ok: true, result: 5, diagnostics };
+                : {
+                      ...request,
+                      ok: true,
+                      result: {
+                          handle: 1,
+                          duration: 5,
+                          mimeType: 'audio/webm; codecs="opus"',
+                      },
+                      diagnostics,
+                  };
+        } else if (request.operation === 'readAudioStream') {
+            this.chunk(new Uint8Array([1, 2, 3]).buffer);
+            reply = { ...request, ok: true, result: { start: 0, end: 2, eof: true }, diagnostics };
+        } else if (request.operation === 'seekAudioStream' || request.operation === 'closeAudioStream') {
+            reply = { ...request, ok: true, result: null, diagnostics };
+        } else if (request.operation === 'clipAudio') {
+            const error = this.host.error;
+            if (!error) {
+                this.chunk(webmHeader.slice().buffer);
+                this.chunk(new Uint8Array([1, 2, 3]).buffer);
+            }
+            reply = error
+                ? { ...request, ok: false, error: { code: 'native', message: error }, diagnostics }
+                : { ...request, ok: true, result: 2, diagnostics };
         } else {
             reply = {
                 ...request,
@@ -61,7 +83,7 @@ export class TestWorker implements FfmpegWorker {
                     ffmpegLicense: '',
                     libraries: [],
                     linkedLibraries: [],
-                    operations: ['inspect', 'transcodeAudio'],
+                    operations: ['inspect', 'streamAudio', 'clipAudio'],
                 },
             };
         }
@@ -70,17 +92,11 @@ export class TestWorker implements FfmpegWorker {
 
     chunk(chunk: ArrayBuffer) {
         const request = this.pending!;
-        const send = (chunk: ArrayBuffer) =>
-            this.target.dispatchEvent(
-                new MessageEvent('message', {
-                    data: { sessionId: request.sessionId, requestId: request.requestId, type: 'chunk', chunk },
-                })
-            );
-        if (!this.outputStarted) {
-            this.outputStarted = true;
-            send(webmHeader.slice().buffer);
-        }
-        send(chunk);
+        this.target.dispatchEvent(
+            new MessageEvent('message', {
+                data: { sessionId: request.sessionId, requestId: request.requestId, type: 'chunk', chunk },
+            })
+        );
     }
 
     terminate() {
@@ -101,8 +117,9 @@ export class TestHost implements AudioTranscodeHost {
     error?: string;
     prepareError?: Error;
     readonly workers: TestWorker[] = [];
-    transcodeAudio = (options: AudioTranscodeOptions) =>
-        transcodeAudioTrack({ ...options, createSession: this.createSession });
+    openAudioStream = (options: OnDemandAudioStreamOptions) =>
+        openAudioStreamTrack({ ...options, createSession: this.createSession });
+    clipAudio = (options: AudioClipOptions) => clipAudioTrack({ ...options, createSession: this.createSession });
     createSession = ({ signal }: { signal: AbortSignal }) =>
         createFfmpegSession({
             signal,

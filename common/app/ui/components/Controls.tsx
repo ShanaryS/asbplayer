@@ -317,7 +317,7 @@ interface ProgressBarProps {
     onSeek: (progress: number) => void;
     onSeekPreview?: (progress: number) => string | undefined;
     value: number;
-    bufferedMs?: number;
+    bufferedRange?: { readonly start: number; readonly end: number };
     length: number;
     videoHeight: number | undefined;
     videoWidth: number | undefined;
@@ -329,7 +329,7 @@ function ProgressBar({
     onSeek,
     onSeekPreview,
     value,
-    bufferedMs,
+    bufferedRange,
     length,
     videoHeight,
     videoWidth,
@@ -475,11 +475,12 @@ function ProgressBar({
             )}
             <div ref={containerRef} className={classes.container}>
                 <div className={fillContainerClassName}>
-                    {bufferedMs !== undefined && (
+                    {bufferedRange !== undefined && length > 0 && (
                         <div
                             className={classes.buffered}
                             style={{
-                                width: `${length > 0 ? Math.min(100, Math.max(0, (100 * bufferedMs) / length)) : 0}%`,
+                                left: `${Math.min(100, Math.max(0, (100 * bufferedRange.start) / length))}%`,
+                                width: `${Math.min(100, Math.max(0, (100 * (bufferedRange.end - bufferedRange.start)) / length))}%`,
                             }}
                         />
                     )}
@@ -663,7 +664,7 @@ interface ControlsProps {
     length: number;
     offsetEnabled?: boolean;
     displayLength?: number;
-    bufferedMs?: number;
+    bufferedRange?: { readonly start: number; readonly end: number };
     offset: number;
     playbackRate: number;
     playbackRateEnabled?: boolean;
@@ -729,7 +730,7 @@ export default function Controls({
     length,
     offsetEnabled,
     displayLength,
-    bufferedMs,
+    bufferedRange,
     offset,
     playbackRate,
     playbackRateEnabled,
@@ -1147,7 +1148,7 @@ export default function Controls({
                             onSeekPreview={onSeekPreview}
                             onSeek={handleSeek}
                             value={progress * 100}
-                            bufferedMs={bufferedMs}
+                            bufferedRange={bufferedRange}
                             length={length}
                             videoHeight={videoHeight}
                             videoWidth={videoWidth}

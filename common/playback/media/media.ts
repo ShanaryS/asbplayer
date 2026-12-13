@@ -1,4 +1,4 @@
-import type { AudioSeekableRange } from '@project/common/audio-transcode/streaming-audio';
+import type { MediaBufferedRange } from '@project/common/audio-transcode/media-source-window';
 
 /** Browser-independent media state; all positions and durations are milliseconds. */
 export interface VideoPlaybackState {
@@ -18,10 +18,11 @@ export interface AudioPlaybackState {
     readonly currentTimeMs: number;
     readonly durationMs: number;
     readonly paused: boolean;
+    readonly seeking: boolean;
     readonly ended: boolean;
     readonly hasMetadata: boolean;
     readonly ready: boolean;
-    readonly buffered: AudioSeekableRange;
+    readonly buffered: MediaBufferedRange;
 }
 
 export type VideoPlaybackEvent =

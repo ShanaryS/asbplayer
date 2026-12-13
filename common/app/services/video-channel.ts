@@ -111,6 +111,8 @@ export default class VideoChannel {
     onTokenSelectionFocus: (() => void) | null = null;
     audioTracks?: AudioTrackModel[];
     private audioConversionFailedCallbacks: ((conversionId: number) => void)[] = [];
+    private audioBufferedCallbacks: ((range: { readonly start: number; readonly end: number } | undefined) => void)[] =
+        [];
     audioSeekableRange?: { readonly start: number; readonly end: number };
     private latestTranscodedAudio?: TranscodedAudioToVideoMessage;
     selectedAudioTrack?: string;
@@ -185,6 +187,7 @@ export default class VideoChannel {
                 }
                 case 'audioBuffered': {
                     this.audioSeekableRange = (event.data as AudioBufferedFromVideoMessage).range;
+                    for (const callback of this.audioBufferedCallbacks) callback(this.audioSeekableRange);
                     break;
                 }
                 case 'readyState': {
@@ -587,6 +590,11 @@ export default class VideoChannel {
         return () => this._remove(callback, this.audioConversionFailedCallbacks);
     }
 
+    onAudioBuffered(callback: (range: { readonly start: number; readonly end: number } | undefined) => void) {
+        this.audioBufferedCallbacks.push(callback);
+        return () => this._remove(callback, this.audioBufferedCallbacks);
+    }
+
     transcodedAudio(payload: TranscodedAudioPayload) {
         const message: TranscodedAudioToVideoMessage = { command: 'transcodedAudio', ...payload };
         this.latestTranscodedAudio = message;
@@ -937,6 +945,7 @@ export default class VideoChannel {
         this.protocol.close();
         this.readyCallbacks = [];
         this.audioConversionFailedCallbacks = [];
+        this.audioBufferedCallbacks = [];
         this.latestTranscodedAudio = undefined;
         this.playCallbacks = [];
         this.pauseCallbacks = [];

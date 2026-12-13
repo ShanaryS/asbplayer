@@ -69,27 +69,12 @@ describe('audio clips from a file', () => {
         expect(clipFor({ name: 'a.mkv', blobUrl: 'blob:never-registered' }).error).toBe(AudioErrorCode.fileLinkLost);
     });
 
-    // Audio is recorded from the transcoded track when there is one, so that is the blob whose
-    // lifetime matters - the file's own audio track can't be decoded by this browser at all.
-    it('depends on the transcoded audio blob when one is present', () => {
+    it('depends on the transcoded audio clip source when one is present', () => {
         const blobUrl = 'blob:live-video-2';
         addBlobUrl(blobUrl);
-        expect(
-            clipFor({ name: 'a.mkv', blobUrl, transcodedAudio: { blobUrl: 'blob:gone-transcoded', complete: true } })
-                .error
-        ).toBe(AudioErrorCode.fileLinkLost);
-    });
-
-    it('does not depend on the file blob when transcoded audio is present', () => {
-        const transcodedAudioBlobUrl = 'blob:live-transcoded';
-        addBlobUrl(transcodedAudioBlobUrl);
-        expect(
-            clipFor({
-                name: 'a.mkv',
-                blobUrl: 'blob:gone-video',
-                transcodedAudio: { blobUrl: transcodedAudioBlobUrl, complete: true },
-            }).error
-        ).toBeUndefined();
+        expect(clipFor({ name: 'a.mkv', blobUrl, transcodedAudio: { clipKey: 'missing-clip' } }).error).toBe(
+            AudioErrorCode.fileLinkLost
+        );
     });
 });
 
@@ -197,12 +182,12 @@ describe('audio model from card', () => {
         expect(model?.error).toBe(AudioErrorCode.drmProtected);
     });
 
-    it('returns undefined when no conversion has emitted audio yet', async () => {
+    it('returns undefined when transcoded audio has no active clip key', async () => {
         const model = await audioModelFromCard(
             cardFor({
                 name: 'a.mkv',
                 blobUrl: 'blob:live-video',
-                transcodedAudio: { blobUrl: undefined, complete: false },
+                transcodedAudio: {},
             }),
             { paddingStart: 0, paddingEnd: 500, recordAudibly: false }
         );

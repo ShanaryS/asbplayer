@@ -10,7 +10,11 @@ const nativeModule = (run: (module: NativeModule) => number): NativeModule => {
         UTF8ToString: () => 'Native decoder failed',
         _asb_runtime_info_json: () => 0,
         _asb_last_error: () => 0,
-        _asb_transcode_audio: () => run(module),
+        _asb_audio_stream_open: () => 0,
+        _asb_audio_stream_read: () => 0,
+        _asb_audio_stream_seek: () => 0,
+        _asb_audio_stream_close: () => {},
+        _asb_clip_audio: () => run(module),
         _asb_extract_subtitles: () => 0,
         _malloc: () => 0,
         _free: () => {},
@@ -103,9 +107,11 @@ it.each([-1, 1.5, NaN, Infinity, 0x100000000, 0x100000001])(
             throw new Error('Invalid track indexes must not reach native code');
         });
         expect(() =>
-            NativeBridge.create(module).transcodeAudio(
+            NativeBridge.create(module).clipAudio(
                 input,
                 trackIndex,
+                0,
+                1,
                 () => {},
                 () => {}
             )
@@ -226,9 +232,11 @@ it('buffers recent diagnostics, folds repeats, and bounds both message count and
         return 1;
     });
     expect(
-        NativeBridge.create(module).transcodeAudio(
+        NativeBridge.create(module).clipAudio(
             input,
             0,
+            0,
+            1,
             () => {},
             (report) => reports.push(report)
         )
@@ -255,8 +263,8 @@ it('keeps diagnostics separate between conversions and ignores a throwing sink o
         reports.push(report);
         throw new Error('Logging failed');
     };
-    expect(bridge.transcodeAudio(input, 0, () => {}, onDiagnostics)).toBe(1);
-    expect(bridge.transcodeAudio(input, 0, () => {}, onDiagnostics)).toBe(1);
+    expect(bridge.clipAudio(input, 0, 0, 1, () => {}, onDiagnostics)).toBe(1);
+    expect(bridge.clipAudio(input, 0, 0, 1, () => {}, onDiagnostics)).toBe(1);
     expect(reports[0].messages).toHaveLength(1);
     expect(reports[1]).toEqual({ messages: [], omittedMessages: 0 });
 });
@@ -270,9 +278,11 @@ it.each(['return error', 'trap'])('preserves diagnostics and the original %s whe
     });
     const reports: FfmpegDiagnostics[] = [];
     const convert = () =>
-        NativeBridge.create(module).transcodeAudio(
+        NativeBridge.create(module).clipAudio(
             input,
             0,
+            0,
+            1,
             () => {},
             (report) => {
                 reports.push(report);

@@ -42,21 +42,22 @@ const authoritativeModeSets: { name: string; modes: PlayMode[] }[] = [
 ];
 
 describe('VideoChannel playback intents', () => {
-    it('shares incomplete audio and applies the player-owned seek boundary', () => {
+    it('shares on-demand audio and applies the player-owned seek boundary', () => {
         const protocol = new TestVideoProtocol();
         const channel = new VideoChannel(protocol);
-        const audio = new Blob(['prefix']);
-        channel.transcodedAudio({ audio, state: 'transcoding', conversionId: 1, required: true, codecName: 'E-AC-3' });
-        expect(protocol.sent).toEqual([
-            {
-                command: 'transcodedAudio',
-                required: true,
-                audio,
-                state: 'transcoding',
-                conversionId: 1,
-                codecName: 'E-AC-3',
-            },
-        ]);
+        const file = new File(['media'], 'episode.mkv');
+        const audio = {
+            state: 'on-demand',
+            conversionId: 1,
+            file,
+            fileId: 'file-1',
+            trackIndex: 0,
+            clipKey: 'clip-1',
+            required: true,
+            codecName: 'E-AC-3',
+        } as const;
+        channel.transcodedAudio(audio);
+        expect(protocol.sent).toEqual([{ command: 'transcodedAudio', ...audio }]);
         protocol.receive({ command: 'audioBuffered', range: { start: 0, end: 12_000 } });
         expect(channel.audioSeekableRange).toEqual({ start: 0, end: 12_000 });
         protocol.receive({ command: 'audioBuffered', range: undefined });

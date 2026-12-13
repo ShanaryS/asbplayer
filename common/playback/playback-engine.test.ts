@@ -4312,14 +4312,14 @@ describe('external audio playback', () => {
         vi.restoreAllMocks();
         vi.useRealTimers();
     });
-    const render = async ({ source = 'blob:stream', active = true, streaming = true, onError = () => {} } = {}) => {
+    const render = async ({ source = 'blob:stream', active = true, onError = () => {} } = {}) => {
         await settle(() => {
             if (!initialized) {
                 engine = createEngine();
                 initialized = true;
                 engine.bind();
             }
-            engine.externalAudioChanged({ element: audio, source, active, streaming, onError });
+            engine.externalAudioChanged({ element: audio, source, active, onError });
         });
     };
     const available = async (seconds: number) => {
@@ -4338,11 +4338,11 @@ describe('external audio playback', () => {
         videoPaused = true;
         ready = HTMLMediaElement.HAVE_ENOUGH_DATA;
         duration = 120;
+        end = 120;
         engine.externalAudioChanged({
             element: audio,
             source: 'blob:audio',
             active: true,
-            streaming: false,
             onError: onPlaybackError,
         });
         expect(video.muted).toBe(false);
@@ -4400,13 +4400,16 @@ describe('external audio playback', () => {
             videoPaused = false;
             await settle(() => video.dispatchEvent(new Event('play')));
         };
-        await render({ streaming: false });
+        await render();
         await available(10);
         expect(videoPaused).toBe(false);
         expect(audioPaused).toBe(false);
 
-        // The converted audio's clock stands still, as when iOS leaves its play pending.
-        await settle(() => vi.advanceTimersByTime(1_250));
+        // The converted audio's clock stands still while the video plays, as when iOS leaves its play pending.
+        for (let step = 0; step < 5; step++) {
+            video.currentTime += 0.25;
+            await settle(() => vi.advanceTimersByTime(250));
+        }
         expect(videoPaused).toBe(true);
         expect(audioPaused).toBe(false);
 
@@ -4500,16 +4503,16 @@ describe('external audio playback', () => {
         expect(audioPaused).toBe(true);
     });
 
-    it('applies engine seek commands in milliseconds before native seeking events arrive', async () => {
+    it('applies engine seek commands without clamping to the current audio buffer', async () => {
         await render();
         await available(10);
-        await settle(async () => engine.seek(500_000));
-        expect(video.currentTime).toBeCloseTo(9.98);
+        await settle(async () => engine.seek(60_000));
+        expect(video.currentTime).toBe(60);
         await settle(async () => engine.seek(5_000));
         expect(video.currentTime).toBe(5);
     });
 
-    it('waits for a remembered position while continuing to bound deliberate seeks', async () => {
+    it('waits for audio buffering after resuming a remembered position', async () => {
         initialSubtitles = [makeSubtitle(60_000, 65_000, 0)];
         await render();
         await available(10);
@@ -4527,14 +4530,11 @@ describe('external audio playback', () => {
         expect(video.currentTime).toBe(60);
         expect(audio.currentTime).toBe(60);
         expect(videoPaused).toBe(false);
-        video.currentTime = 500;
-        video.dispatchEvent(new Event('seeking'));
-        expect(video.currentTime).toBeCloseTo(69.98);
     });
 
     it('preserves play intent across source replacement and restores muting on detach', async () => {
         await render();
-        await render({ source: 'blob:finished', streaming: false });
+        await render({ source: 'blob:finished' });
         await available(180);
         expect(videoPaused).toBe(false);
         expect(audioPaused).toBe(false);
@@ -4543,12 +4543,12 @@ describe('external audio playback', () => {
         expect(audioPaused).toBe(true);
     });
 
-    it('waits without a streaming source and resumes completed audio at the retained position', async () => {
+    it('waits without a streaming source and resumes audio at the retained position', async () => {
         video.currentTime = 60;
         await render({ source: '' });
         expect(videoPaused).toBe(true);
         expect(video.currentTime).toBe(60);
-        await render({ source: 'blob:finished', streaming: false });
+        await render({ source: 'blob:finished' });
         await available(180);
         expect(video.currentTime).toBe(60);
         expect(audio.currentTime).toBe(60);
@@ -4581,7 +4581,7 @@ describe('external audio playback', () => {
             await settle(() => video.dispatchEvent(new Event('volumechange')));
             expect([audio.muted, audio.volume]).toEqual([muted, 0.4]);
 
-            await render({ source: 'blob:finished', streaming: false });
+            await render({ source: 'blob:finished' });
             await available(180);
             expect(audioPaused).toBe(false);
             expect([audio.muted, audio.volume]).toEqual([muted, 0.4]);

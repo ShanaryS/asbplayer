@@ -473,15 +473,21 @@ export interface AudioTrackSelectedToVideoMessage extends Message {
     readonly id: string;
 }
 
-/** Live conversion lifecycle and latest immutable encoded prefix shared with the playback document. */
+/** Live conversion lifecycle shared with the playback document. */
 export type TranscodedAudioPayload = {
     /** The original track must not be recorded, even if conversion is unavailable or fails. */
     readonly required: boolean;
     readonly codecName?: string;
 } & (
-    | { readonly state: 'idle' | 'pending' | 'failed'; readonly conversionId?: never; readonly audio?: never }
-    | { readonly state: 'transcoding'; readonly conversionId: number; readonly audio?: Blob }
-    | { readonly state: 'ready'; readonly conversionId: number; readonly audio: Blob }
+    | { readonly state: 'idle' | 'pending' | 'failed'; readonly conversionId?: never }
+    | {
+          readonly state: 'on-demand';
+          readonly conversionId: number;
+          readonly file: File;
+          readonly fileId: string;
+          readonly trackIndex: number;
+          readonly clipKey: string;
+      }
 );
 
 export interface AudioConversionFailedFromVideoMessage extends Message {

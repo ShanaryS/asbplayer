@@ -2,6 +2,8 @@ import type { PreparedFfmpegAssets } from '@project/ffmpeg/assets';
 import { ffmpegMetadata } from '@project/ffmpeg/metadata';
 import { isWorkerReply, mimeTypeForSubtitleFormat } from '@project/ffmpeg/protocol';
 import type {
+    AudioStreamChunkInfo,
+    AudioStreamInfo,
     ExtractedSubtitle,
     FfmpegErrorCode,
     FfmpegDiagnostics,
@@ -39,10 +41,24 @@ export type FfmpegRuntime = {
     }): Promise<ExtractedSubtitle[]>;
     /** Aborting inspection cancels only that inspection; use session.dispose() to stop the shared worker. */
     inspect(options?: { signal?: AbortSignal }): Promise<FfmpegRuntimeInfo>;
-    /** Selects a zero-based position among audio tracks. */
-    transcodeAudio(options: {
+    openAudioStream(options: {
         input: Blob;
         trackIndex: number;
+        signal?: AbortSignal;
+        onChunk: (chunk: ArrayBuffer) => void;
+    }): Promise<AudioStreamInfo>;
+    readAudioStream(options: {
+        handle: number;
+        signal?: AbortSignal;
+        onChunk: (chunk: ArrayBuffer) => void;
+    }): Promise<AudioStreamChunkInfo>;
+    seekAudioStream(options: { handle: number; targetSeconds: number; signal?: AbortSignal }): Promise<void>;
+    closeAudioStream(options: { handle: number; signal?: AbortSignal }): Promise<void>;
+    clipAudio(options: {
+        input: Blob;
+        trackIndex: number;
+        startSeconds: number;
+        endSeconds: number;
         signal?: AbortSignal;
         onChunk: (chunk: ArrayBuffer) => void;
     }): Promise<number>;
@@ -297,18 +313,65 @@ export const createFfmpegSession = ({
             }
             return request({ operation: 'inspect' }, signal);
         },
-        transcodeAudio: ({ input, trackIndex, signal, onChunk }) => {
+        openAudioStream: ({ input, trackIndex, signal, onChunk }) => {
+            if (state !== 'ready') {
+                return Promise.reject(new FfmpegError('disposed', 'The FFmpeg session is not ready'));
+            }
+            return request<AudioStreamInfo>(
+                {
+                    operation: 'openAudioStream',
+                    input,
+                    trackIndex,
+                    onChunk: (chunk, trackKey) => {
+                        if (trackKey !== undefined) {
+                            throw new FfmpegError('protocol', 'Unexpected subtitle chunk for audio stream');
+                        }
+                        onChunk(chunk);
+                    },
+                },
+                signal
+            );
+        },
+        readAudioStream: ({ handle, signal, onChunk }) => {
+            if (state !== 'ready') {
+                return Promise.reject(new FfmpegError('disposed', 'The FFmpeg session is not ready'));
+            }
+            return request<AudioStreamChunkInfo>(
+                {
+                    operation: 'readAudioStream',
+                    handle,
+                    onChunk: (chunk, trackKey) => {
+                        if (trackKey !== undefined) {
+                            throw new FfmpegError('protocol', 'Unexpected subtitle chunk for audio stream');
+                        }
+                        onChunk(chunk);
+                    },
+                },
+                signal
+            );
+        },
+        seekAudioStream: async ({ handle, targetSeconds, signal }) => {
+            if (state !== 'ready') throw new FfmpegError('disposed', 'The FFmpeg session is not ready');
+            await request<null>({ operation: 'seekAudioStream', handle, targetSeconds }, signal);
+        },
+        closeAudioStream: async ({ handle, signal }) => {
+            if (state !== 'ready') throw new FfmpegError('disposed', 'The FFmpeg session is not ready');
+            await request<null>({ operation: 'closeAudioStream', handle }, signal);
+        },
+        clipAudio: ({ input, trackIndex, startSeconds, endSeconds, signal, onChunk }) => {
             if (state !== 'ready') {
                 return Promise.reject(new FfmpegError('disposed', 'The FFmpeg session is not ready'));
             }
             return request<number>(
                 {
-                    operation: 'transcodeAudio',
+                    operation: 'clipAudio',
                     input,
                     trackIndex,
+                    startSeconds,
+                    endSeconds,
                     onChunk: (chunk, trackKey) => {
                         if (trackKey !== undefined) {
-                            throw new FfmpegError('protocol', 'Unexpected subtitle chunk for audio');
+                            throw new FfmpegError('protocol', 'Unexpected subtitle chunk for audio clip');
                         }
                         onChunk(chunk);
                     },

@@ -47,7 +47,7 @@ class FakeWorker implements FfmpegWorker {
                         sessionId: message.sessionId,
                         requestId: message.requestId,
                         ok: true,
-                        result: message.operation === 'transcodeAudio' ? this.transcodeResult : this.responseInfo,
+                        result: message.operation === 'clipAudio' ? this.transcodeResult : this.responseInfo,
                     },
                 })
             )
@@ -106,7 +106,13 @@ describe('FFmpeg session', () => {
         const runtime = await session.load();
         reports.length = 0;
         worker.autoReply = false;
-        const conversion = runtime.transcodeAudio({ input: new Blob(), trackIndex: 0, onChunk: () => {} });
+        const conversion = runtime.clipAudio({
+            input: new Blob(),
+            trackIndex: 0,
+            startSeconds: 0,
+            endSeconds: 5,
+            onChunk: () => {},
+        });
         const request = worker.messages.at(-1)!;
         const reply = {
             sessionId: request.sessionId,
@@ -123,7 +129,7 @@ describe('FFmpeg session', () => {
                 context: {
                     sessionId: request.sessionId,
                     requestId: request.requestId,
-                    operation: 'transcodeAudio',
+                    operation: 'clipAudio',
                     failed: !ok,
                 },
             },
@@ -146,9 +152,11 @@ describe('FFmpeg session', () => {
         reports.length = 0;
         worker.autoReply = false;
         const controller = new AbortController();
-        const conversion = runtime.transcodeAudio({
+        const conversion = runtime.clipAudio({
             input: new Blob(),
             trackIndex: 0,
+            startSeconds: 0,
+            endSeconds: 5,
             onChunk: () => {},
             signal: controller.signal,
         });
@@ -196,7 +204,13 @@ describe('FFmpeg session', () => {
         const runtime = await session.load();
         onDiagnostics.mockClear();
         worker.autoReply = false;
-        const conversion = runtime.transcodeAudio({ input: new Blob(), trackIndex: 0, onChunk: () => {} });
+        const conversion = runtime.clipAudio({
+            input: new Blob(),
+            trackIndex: 0,
+            startSeconds: 0,
+            endSeconds: 5,
+            onChunk: () => {},
+        });
         const request = worker.messages.at(-1)!;
         worker.target.dispatchEvent(
             new MessageEvent('message', {
@@ -433,7 +447,7 @@ describe('FFmpeg session', () => {
         const chunks: ArrayBuffer[] = [];
         let completed = false;
         const conversion = runtime
-            .transcodeAudio({ input, trackIndex: 0, onChunk: (chunk) => chunks.push(chunk) })
+            .clipAudio({ input, trackIndex: 0, startSeconds: 0, endSeconds: 5, onChunk: (chunk) => chunks.push(chunk) })
             .then((duration) => {
                 completed = true;
                 return duration;
@@ -469,7 +483,7 @@ describe('FFmpeg session', () => {
         expect(completed).toBe(true);
         worker.chunk(new Uint8Array([4]).buffer, request);
         expect(chunks.map((chunk) => [...new Uint8Array(chunk)])).toEqual([[1, 2], [3]]);
-        expect(request).toMatchObject({ operation: 'transcodeAudio', trackIndex: 0, input });
+        expect(request).toMatchObject({ operation: 'clipAudio', trackIndex: 0, input });
         session.dispose();
     });
 
@@ -482,9 +496,11 @@ describe('FFmpeg session', () => {
         });
         const runtime = await session.load();
         worker.autoReply = false;
-        const conversion = runtime.transcodeAudio({
+        const conversion = runtime.clipAudio({
             input: new Blob(),
             trackIndex: 0,
+            startSeconds: 0,
+            endSeconds: 5,
             onChunk: () => {},
         });
         const request = worker.messages.at(-1)!;
@@ -509,16 +525,20 @@ describe('FFmpeg session', () => {
         const cancelledChunks = vi.fn();
         const chunks: ArrayBuffer[] = [];
         const controller = new AbortController();
-        const first = runtime.transcodeAudio({
+        const first = runtime.clipAudio({
             input: new Blob(),
             trackIndex: 0,
+            startSeconds: 0,
+            endSeconds: 5,
             signal: controller.signal,
             onChunk: cancelledChunks,
         });
         const firstRequest = worker.messages.at(-1)!;
-        const second = runtime.transcodeAudio({
+        const second = runtime.clipAudio({
             input: new Blob(),
             trackIndex: 1,
+            startSeconds: 0,
+            endSeconds: 5,
             onChunk: (chunk) => chunks.push(chunk),
         });
         const secondRequest = worker.messages.at(-1)!;
@@ -567,9 +587,11 @@ describe('FFmpeg session', () => {
         const runtime = await session.load();
         worker.autoReply = false;
         const error = new Error('Chunk consumer failed');
-        const conversion = runtime.transcodeAudio({
+        const conversion = runtime.clipAudio({
             input: new Blob(),
             trackIndex: 0,
+            startSeconds: 0,
+            endSeconds: 5,
             onChunk: () => {
                 throw error;
             },

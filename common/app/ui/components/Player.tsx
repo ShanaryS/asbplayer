@@ -1107,14 +1107,6 @@ function PlayerComponent(
         [channel, subtitles, videoFile, resumePlaybackBlocked]
     );
     useEffect(
-        () =>
-            channel?.onReady(() => {
-                asbTrace('playback/player', 'Sending subtitle settings to media channel');
-                channel?.subtitleSettings(settings);
-            }),
-        [channel, settings]
-    );
-    useEffect(
         () => channel?.onReady(() => channel?.hideSubtitlePlayerToggle(hideSubtitlePlayer)),
         [channel, hideSubtitlePlayer]
     );
@@ -1148,8 +1140,6 @@ function PlayerComponent(
             channel?.onVideoRemuxFailed((remuxId) => failVideoRemux(remuxId, new Error('Video remux playback failed'))),
         [channel, failVideoRemux]
     );
-    useEffect(() => channel?.ankiSettings(settings), [channel, settings]);
-    useEffect(() => channel?.miscSettings(settings), [channel, settings]);
     useEffect(
         () =>
             channel?.onReady(() => {

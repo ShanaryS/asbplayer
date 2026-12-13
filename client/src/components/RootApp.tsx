@@ -15,6 +15,7 @@ import type { LogProvider } from '@project/common/util/log';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import type { SubscribeToFileLaunches } from '@project/common/media-sources';
 import type { VideoRemuxHost } from '@project/common/video-remux';
+import { SettingsLoader } from '@project/client/src/services/settings-loader';
 
 interface Props {
     origin: string;
@@ -50,15 +51,9 @@ const RootApp = ({
     const dictionaryProvider = useMemo(() => new DictionaryProvider(dictionaryStorage), [dictionaryStorage]);
     const [settings, setSettings] = useState<AsbplayerSettings>();
     const [globalState, setGlobalState] = useState<GlobalState>();
+    const settingsLoader = useMemo(() => new SettingsLoader(settingsProvider, setSettings), [settingsProvider]);
 
-    const refreshSettings = useCallback(() => {
-        void settingsProvider
-            .getAll()
-            .then(setSettings)
-            .catch((error) => {
-                asbError('app/settings', 'Failed to load settings:', error);
-            });
-    }, [settingsProvider]);
+    const refreshSettings = useCallback(() => settingsLoader.load(), [settingsLoader]);
 
     useEffect(() => {
         refreshSettings();
@@ -66,10 +61,16 @@ const RootApp = ({
 
     const handleSettingsChanged = useCallback(
         async (settings: Partial<AsbplayerSettings>) => {
-            if (!isSaveOnlySettings(settings)) setSettings((s) => ({ ...s!, ...settings }));
-            await settingsProvider.set(settings);
+            // Save-only settings are not shown, so loads need not wait for them
+            if (isSaveOnlySettings(settings)) {
+                await settingsProvider.set(settings);
+                return;
+            }
+
+            setSettings((s) => ({ ...s!, ...settings }));
+            await settingsLoader.save(settings);
         },
-        [settingsProvider]
+        [settingsProvider, settingsLoader]
     );
 
     const handleProfileChanged = useCallback(() => {

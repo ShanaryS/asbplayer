@@ -160,6 +160,7 @@
         "toggleAsbplayerSubtitleTracks": "Untertitel in absplayer umschalten",
         "toggleAsbplayerBlurTrack": "Untertitelspur {{trackNumber}} Unschärfe im asbplayer ein-/ausschalten",
         "unblurAsbplayerTrack": "Untertitelspur {{trackNumber}} Unschärfe im asbplayer ausschalten",
+        "toggleBlurOverlay": "Toggle blur overlay",
         "zoomInVideo": "Zoom video in",
         "zoomOutVideo": "Zoom video out",
         "panVideoLeft": "Pan video left",

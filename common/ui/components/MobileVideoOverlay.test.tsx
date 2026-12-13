@@ -28,6 +28,7 @@ const makeModel = (overrides: Partial<MobileOverlayModel> = {}): MobileOverlayMo
     postMineAction: PostMineAction.showAnkiDialog,
     subtitleDisplaying: false,
     subtitlesAreVisible: true,
+    blurOverlayVisible: false,
     playModes: [PlayMode.normal],
     themeType: 'dark',
     ...overrides,
@@ -63,6 +64,46 @@ describe('MobileVideoOverlay arrow controls', () => {
             button!.dispatchEvent(mousePointerEvent('pointerup'));
         });
     };
+
+    it('toggles the blur overlay once subtitles are loaded, showing whether it is shown', () => {
+        const onToggleBlurOverlay = vi.fn();
+        const render = (model: MobileOverlayModel) =>
+            act(() => {
+                root.render(
+                    <ThemeProvider theme={createTheme('dark')}>
+                        <MobileVideoOverlay
+                            model={model}
+                            anchor="top"
+                            tooltipsEnabled={false}
+                            initialControlType={ControlType.timeDisplay}
+                            flexDirection="column"
+                            seekDuration={5}
+                            speedChangeStep={0.25}
+                            onScrollToControlType={() => {}}
+                            onMineSubtitle={() => {}}
+                            onOffset={() => {}}
+                            onPlaybackRate={() => {}}
+                            onPlayModeSelected={() => {}}
+                            onSeek={() => {}}
+                            onToggleSubtitles={() => {}}
+                            onToggleBlurOverlay={onToggleBlurOverlay}
+                        />
+                    </ThemeProvider>
+                );
+            });
+        const blurButton = () => container.querySelector<HTMLButtonElement>('button[aria-label$="BlurOverlay"]');
+
+        render(makeModel({ emptySubtitleTrack: true }));
+        expect(blurButton()).toBeNull();
+
+        render(makeModel({ emptySubtitleTrack: false }));
+        expect(blurButton()?.getAttribute('aria-label')).toBe('controls.showBlurOverlay');
+        act(() => blurButton()!.click());
+        expect(onToggleBlurOverlay).toHaveBeenCalledTimes(1);
+
+        render(makeModel({ emptySubtitleTrack: false, blurOverlayVisible: true }));
+        expect(blurButton()?.getAttribute('aria-label')).toBe('controls.hideBlurOverlay');
+    });
 
     it('falls back to seekDuration when seeking without subtitles', () => {
         const onSeek = vi.fn<(timestamp: number) => void>();

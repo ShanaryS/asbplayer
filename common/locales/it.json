@@ -160,6 +160,7 @@
         "toggleAsbplayerSubtitleTracks": "Attiva/disattiva la traccia del sottotitolo nell'asbplayer",
         "toggleAsbplayerBlurTrack": "Attiva/disattiva la sfocatura dei sottotitoli {{trackNumber}} in asbplayer",
         "unblurAsbplayerTrack": "Togli sfocatura dalla traccia sottotitoli {{trackNumber}} in asbplayer",
+        "toggleBlurOverlay": "Toggle blur overlay",
         "zoomInVideo": "Zoom video in",
         "zoomOutVideo": "Zoom video out",
         "panVideoLeft": "Pan video left",

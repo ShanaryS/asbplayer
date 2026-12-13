@@ -220,12 +220,7 @@ export const fittedPictureSize = (box: Size, videoWidth: number, videoHeight: nu
  * The area within a video element's box, in the box's coordinates, where the picture is visible. That excludes the
  * bars left by fitting the video inside the box and anything cropped by filling it or by zoom.
  */
-export const renderedVideoRect = (
-    box: Rect,
-    videoWidth: number,
-    videoHeight: number,
-    appearance: VideoAppearance
-): Rect => {
+const renderedVideoRect = (box: Rect, videoWidth: number, videoHeight: number, appearance: VideoAppearance): Rect => {
     const positionX = appearance.positionX / 100;
     const positionY = appearance.positionY / 100;
     const { width, height } = fittedPictureSize(box, videoWidth, videoHeight, appearance.fit);
@@ -251,5 +246,40 @@ export const renderedVideoRect = (
         top: box.top + top,
         width: Math.max(0, right - left),
         height: Math.max(0, bottom - top),
+    };
+};
+
+/** The part of the viewport where a video element's picture is visible. */
+export const visiblePictureRect = (video: HTMLVideoElement, appearance: VideoAppearance): Rect =>
+    renderedVideoRect(visibleElementRect(video), video.videoWidth, video.videoHeight, appearance);
+
+/** Calls onLayoutChange whenever the elements may have moved or resized. Returns a function that stops observing. */
+export const observeLayout = (elements: readonly Element[], onLayoutChange: () => void) => {
+    const resizeObserver = new ResizeObserver(onLayoutChange);
+    const videos = elements.filter((element) => element instanceof HTMLVideoElement);
+
+    for (const element of elements) {
+        resizeObserver.observe(element);
+    }
+
+    for (const video of videos) {
+        video.addEventListener('loadedmetadata', onLayoutChange);
+    }
+
+    window.addEventListener('resize', onLayoutChange);
+    window.addEventListener('transitionend', onLayoutChange, true);
+    window.addEventListener('scroll', onLayoutChange, true);
+    document.addEventListener('fullscreenchange', onLayoutChange);
+    return () => {
+        resizeObserver.disconnect();
+
+        for (const video of videos) {
+            video.removeEventListener('loadedmetadata', onLayoutChange);
+        }
+
+        window.removeEventListener('resize', onLayoutChange);
+        window.removeEventListener('transitionend', onLayoutChange, true);
+        window.removeEventListener('scroll', onLayoutChange, true);
+        document.removeEventListener('fullscreenchange', onLayoutChange);
     };
 };

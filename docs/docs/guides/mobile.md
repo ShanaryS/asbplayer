@@ -57,6 +57,7 @@ The mobile overlay pill appears at the top of the video whenever playback is pau
 - **Action buttons** on the pill:
     - **Mine / Record**: Tap to mine the current subtitle (or start/stop manual recording when no subtitles are loaded or while recording). **Press and hold** to open the capture menu (**Start Recording** even when subtitles are loaded, **Copy** the current subtitle, and **Screenshot** to override the last mined card's screenshot with the current frame).
     - **Subtitles**: Tap to toggle all subtitles on or off. When multiple subtitle tracks are loaded, **press and hold** to toggle individual video subtitle tracks.
+    - **Blur overlay** (extension, appears once subtitles are loaded): Tap to show or hide the [blur overlay](../reference/settings.md#subtitles-keyboard-shortcuts). On the website, this button is in the bottom controls.
     - **Playback modes & recipes**: Tap to switch playback modes and recipes.
     - **Word status** (appears after tapping a word on a track with [**Enable word collection from subtitles**](../reference/settings.md#enable-word-collection-from-subtitles) enabled): Tap the tag icon to mark the word's status or toggle **Ignored**.
 

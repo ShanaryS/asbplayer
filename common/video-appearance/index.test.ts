@@ -3,8 +3,8 @@ import {
     adjustedVideoAppearance,
     applyVideoAppearance,
     defaultVideoAppearance,
-    renderedVideoRect,
     visibleElementRect,
+    visiblePictureRect,
 } from '@project/common/video-appearance';
 import type { VideoAppearance } from '@project/common/video-appearance';
 
@@ -109,11 +109,21 @@ describe('visibleElementRect', () => {
     });
 });
 
-describe('renderedVideoRect', () => {
-    const box = { left: 10, top: 20, width: 1000, height: 1000 };
+describe('visiblePictureRect', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    const picture = (videoWidth: number, videoHeight: number, videoAppearance: VideoAppearance) => {
+        const video = document.createElement('video');
+        Object.defineProperties(video, {
+            videoWidth: { value: videoWidth },
+            videoHeight: { value: videoHeight },
+        });
+        vi.spyOn(video, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 20, 1000, 1000));
+        return visiblePictureRect(video, videoAppearance);
+    };
 
     it('excludes the bars of a fitted video', () => {
-        expect(renderedVideoRect(box, 1920, 1080, defaultVideoAppearance)).toEqual({
+        expect(picture(1920, 1080, defaultVideoAppearance)).toEqual({
             left: 10,
             top: 20 + 218.75,
             width: 1000,
@@ -122,7 +132,7 @@ describe('renderedVideoRect', () => {
     });
 
     it('moves a fitted video to its position', () => {
-        expect(renderedVideoRect(box, 1920, 1080, appearance({ positionY: 100 }))).toEqual({
+        expect(picture(1920, 1080, appearance({ positionY: 100 }))).toEqual({
             left: 10,
             top: 20 + 437.5,
             width: 1000,
@@ -132,13 +142,13 @@ describe('renderedVideoRect', () => {
 
     it('covers the whole box when filled, stretched or of unknown size', () => {
         const whole = { left: 10, top: 20, width: 1000, height: 1000 };
-        expect(renderedVideoRect(box, 1920, 1080, appearance({ fit: 'cover' }))).toEqual(whole);
-        expect(renderedVideoRect(box, 1920, 1080, appearance({ fit: 'fill' }))).toEqual(whole);
-        expect(renderedVideoRect(box, 0, 0, defaultVideoAppearance)).toEqual(whole);
+        expect(picture(1920, 1080, appearance({ fit: 'cover' }))).toEqual(whole);
+        expect(picture(1920, 1080, appearance({ fit: 'fill' }))).toEqual(whole);
+        expect(picture(0, 0, defaultVideoAppearance)).toEqual(whole);
     });
 
     it('grows the picture with zoom until the box clips it', () => {
-        expect(renderedVideoRect(box, 1920, 1080, appearance({ zoom: 150 }))).toEqual({
+        expect(picture(1920, 1080, appearance({ zoom: 150 }))).toEqual({
             left: 10,
             top: 20 + 78.125,
             width: 1000,

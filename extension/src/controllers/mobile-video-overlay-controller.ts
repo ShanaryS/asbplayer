@@ -165,6 +165,8 @@ export class MobileVideoOverlayController {
                 this._context.togglePlayMode(command.message.playMode);
             } else if (message.message.command === 'playback-mode-selector-opened') {
                 this._playModeSelectorOpen = true;
+            } else if (message.message.command === 'toggle-blur-overlay') {
+                this._context.blurMaskController.toggle();
             } else if (message.message.command === 'hidden') {
                 this._doHide();
             } else if (message.message.command === 'playback-mode-selector-closed') {
@@ -228,6 +230,7 @@ export class MobileVideoOverlayController {
             postMineAction: clickToMineDefaultAction,
             subtitleDisplaying,
             subtitlesAreVisible: streamingDisplaySubtitles,
+            blurOverlayVisible: this._context.blurMaskController.visible,
             playModes: Array.from(this._playModes),
             overlayInstanceId: this._overlayInstanceId,
             themeType,

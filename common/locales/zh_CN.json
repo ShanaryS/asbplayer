@@ -160,6 +160,7 @@
         "toggleAsbplayerSubtitleTracks": "在 asbplayer 中切换字幕轨道",
         "toggleAsbplayerBlurTrack": "在 asbplayer 中切换字幕轨道 {{trackNumber}} 的模糊效果",
         "unblurAsbplayerTrack": "在 asbplayer 中切换字幕轨道 {{trackNumber}} 的模糊效果",
+        "toggleBlurOverlay": "Toggle blur overlay",
         "zoomInVideo": "Zoom video in",
         "zoomOutVideo": "Zoom video out",
         "panVideoLeft": "Pan video left",

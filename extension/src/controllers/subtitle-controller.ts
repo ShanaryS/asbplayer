@@ -307,6 +307,11 @@ export default class SubtitleController {
         }
     }
 
+    /** The element the bottom subtitles are currently drawn in, once they have been drawn. */
+    get subtitlesParentElement(): HTMLElement | undefined {
+        return this.bottomSubtitlesElementOverlay.containerElement?.parentElement ?? undefined;
+    }
+
     private _tokenSelectionRoots(): HTMLElement[] {
         return [this.bottomSubtitlesElementOverlay.containerElement, this.topSubtitlesElementOverlay.containerElement]
             .filter((root): root is HTMLElement => root !== undefined)

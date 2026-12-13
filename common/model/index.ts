@@ -379,6 +379,7 @@ export interface MobileOverlayModel {
     postMineAction: PostMineAction;
     subtitleDisplaying: boolean;
     subtitlesAreVisible: boolean;
+    blurOverlayVisible: boolean;
     themeType: 'dark' | 'light';
     playModes: PlayMode[];
     overlayInstanceId?: string;

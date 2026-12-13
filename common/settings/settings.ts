@@ -497,6 +497,7 @@ export interface KeyBindSet {
     readonly unblurAsbplayerTrack1: KeyBind;
     readonly unblurAsbplayerTrack2: KeyBind;
     readonly unblurAsbplayerTrack3: KeyBind;
+    readonly toggleBlurOverlay: KeyBind;
     readonly zoomInVideo: KeyBind;
     readonly zoomOutVideo: KeyBind;
     readonly panVideoLeft: KeyBind;

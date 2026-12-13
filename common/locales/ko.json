@@ -160,6 +160,7 @@
         "toggleAsbplayerSubtitleTracks": "asbplayer에서 자막 트랙 켜기/끄기",
         "toggleAsbplayerBlurTrack": "asbplayer에서 자막 트랙 {{trackNumber}}의 블러 효과 켜기",
         "unblurAsbplayerTrack": "asbplayer에서 자막 트랙 {{trackNumber}}의 블러 효과 끄기",
+        "toggleBlurOverlay": "Toggle blur overlay",
         "zoomInVideo": "Zoom video in",
         "zoomOutVideo": "Zoom video out",
         "panVideoLeft": "Pan video left",

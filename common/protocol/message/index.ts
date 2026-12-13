@@ -386,6 +386,10 @@ export interface ToggleSubtitlesMessage extends Message {
     readonly command: 'toggle-subtitles';
 }
 
+export interface ToggleBlurOverlayMessage extends Message {
+    readonly command: 'toggle-blur-overlay';
+}
+
 export interface ToggleSubtitlesInListFromVideoMessage extends Message {
     readonly command: 'toggleSubtitleTrackInList';
     readonly track: number;

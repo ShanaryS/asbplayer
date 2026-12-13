@@ -1416,7 +1416,15 @@ describe('Binding playback mode integration', () => {
                 },
             },
         });
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                observe() {}
+                disconnect() {}
+            }
+        );
         const video = createVideo();
+        const blurMaskShown = () => [...document.querySelectorAll('div')].some((d) => d.style.zIndex === '2147483645');
         const binding = new Binding(video, bindingOptions(false, false));
 
         try {
@@ -1427,12 +1435,16 @@ describe('Binding playback mode integration', () => {
             sendSubtitles(binding, [makeSubtitle()]);
             await flushPlaybackTiming();
             expect(video.style.getPropertyValue('scale')).toBe('1.5');
+            binding.blurMaskController.toggle();
+            expect(blurMaskShown()).toBe(true);
 
             sendSubtitles(binding, []);
             await flushPlaybackTiming();
             expect(video.style.getPropertyValue('scale')).toBe('');
+            expect(blurMaskShown()).toBe(false);
         } finally {
             binding.unbind();
+            vi.unstubAllGlobals();
         }
     });
 

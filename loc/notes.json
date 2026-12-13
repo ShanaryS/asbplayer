@@ -477,6 +477,7 @@
         "app.pwaUpdatePromptBody": "Body of the dialog asking the user to complete an app update. \"OK\" refers to the OK button of the same dialog.",
         "binds.toggleAsbplayerBlurTrack": "Keyboard shortcut to toggle the blur of subtitle track {{trackNumber}} in the asbplayer app. {{trackNumber}} is a subtitle track number starting at 1.",
         "binds.unblurAsbplayerTrack": "Keyboard shortcut to un-blur subtitle track {{trackNumber}} in the asbplayer app. {{trackNumber}} is a subtitle track number starting at 1.",
+        "binds.toggleBlurOverlay": "Keyboard shortcut to show or hide the blur overlay, a draggable, resizable mask that blurs a region of the video, typically to hide subtitles burned into it.",
         "binds.zoomInVideo": "Keyboard shortcut that magnifies the video picture one step, changing the zoom of the video appearance settings. On streaming sites it changes the settings of the current site.",
         "binds.zoomOutVideo": "Keyboard shortcut that reduces the magnification of the video picture one step, changing the zoom of the video appearance settings. On streaming sites it changes the settings of the current site.",
         "binds.panVideoLeft": "Keyboard shortcut that moves the view of a zoomed or cropped video picture to the left, bringing more of its left side into view. On streaming sites it changes the settings of the current site.",

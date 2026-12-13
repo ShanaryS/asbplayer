@@ -36,6 +36,7 @@ export default class KeyBindings {
     private _unbindToggleSubtitleTrackInVideo?: Unbinder = false;
     private _unbindToggleSubtitleTrackInList?: Unbinder = false;
     private _unbindUnblurTrack?: Unbinder = false;
+    private _unbindToggleBlurOverlay: Unbinder = false;
     private _unbindAdjustVideoAppearance: Unbinder = false;
     private _unbindOffsetToSubtitle?: Unbinder = false;
     private _unbindAdjustOffset?: Unbinder = false;
@@ -251,6 +252,16 @@ export default class KeyBindings {
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 context.subtitleController.unblur(track);
+            },
+            () => context.subtitleController.subtitles.length === 0,
+            true
+        );
+
+        this._unbindToggleBlurOverlay = this._keyBinder.bindToggleBlurOverlay(
+            (event) => {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                context.blurMaskController.toggle();
             },
             () => context.subtitleController.subtitles.length === 0,
             true
@@ -533,6 +544,11 @@ export default class KeyBindings {
         if (this._unbindUnblurTrack) {
             this._unbindUnblurTrack();
             this._unbindUnblurTrack = false;
+        }
+
+        if (this._unbindToggleBlurOverlay) {
+            this._unbindToggleBlurOverlay();
+            this._unbindToggleBlurOverlay = false;
         }
 
         if (this._unbindAdjustVideoAppearance) {

@@ -160,6 +160,7 @@
         "toggleAsbplayerSubtitleTracks": "Activer/désactiver la piste de sous-titre dans asbplayer",
         "toggleAsbplayerBlurTrack": "Activer/désactiver le flou de la piste de sous-titres {{trackNumber}} dans asbplayer",
         "unblurAsbplayerTrack": "Retirer le flou de la piste de sous-titres {{trackNumber}} dans asbplayer",
+        "toggleBlurOverlay": "Toggle blur overlay",
         "zoomInVideo": "Zoom video in",
         "zoomOutVideo": "Zoom video out",
         "panVideoLeft": "Pan video left",

@@ -160,6 +160,7 @@
         "toggleAsbplayerSubtitleTracks": "Aktifkan/nonaktifkan trek takarir di asbplayer",
         "toggleAsbplayerBlurTrack": "Aktifkan/nonaktifkan buram pada trek takarir {{trackNumber}} di asbplayer",
         "unblurAsbplayerTrack": "Hilangkan buram dari trek takarir {{trackNumber}} di asbplayer",
+        "toggleBlurOverlay": "Toggle blur overlay",
         "zoomInVideo": "Zoom video in",
         "zoomOutVideo": "Zoom video out",
         "panVideoLeft": "Pan video left",

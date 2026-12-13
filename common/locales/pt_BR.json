@@ -160,6 +160,7 @@
         "toggleAsbplayerSubtitleTracks": "Alterne a faixa de legenda no asbplayer",
         "toggleAsbplayerBlurTrack": "Alternar o desfoque da faixa de legendas {{trackNumber}} no asbplayer",
         "unblurAsbplayerTrack": "Desfocar a faixa de legenda {{trackNumber}} no asbplayer",
+        "toggleBlurOverlay": "Toggle blur overlay",
         "zoomInVideo": "Zoom video in",
         "zoomOutVideo": "Zoom video out",
         "panVideoLeft": "Pan video left",

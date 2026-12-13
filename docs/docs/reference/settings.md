@@ -200,11 +200,14 @@ Keyboard shortcuts can be used to access most of asbplayer's features.
 | Unblur subtitle track 1 in asbplayer | B + 1            |
 | Unblur subtitle track 2 in asbplayer | B + 2            |
 | Unblur subtitle track 3 in asbplayer | B + 3            |
+| Toggle blur overlay                  | B + M            |
 | Move bottom subtitles up             |                  |
 | Move bottom subtitles down           |                  |
 | Move top subtitles up                |                  |
 | Move top subtitles down              |                  |
 | Copy current subtitle               |                  |
+
+The blur overlay is a blurred box over part of the video that can be dragged and resized, for example to hide subtitles burned into the video. It stays within the visible picture, including when the video is zoomed. On streaming sites it is shown with its keyboard shortcut once subtitles are loaded into the video and hidden when they are removed. It keeps its place when hidden and shown again until the page replaces the video. Screenshots taken with [clean screenshot](#clean-screenshot-when-mining) enabled leave it out.
 
 ### <a href={new URL('?view=settings#mining-settings', project.urls.app).href}>Mining</a> keyboard shortcuts {#mining-keyboard-shortcuts}
 

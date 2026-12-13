@@ -160,6 +160,7 @@
         "toggleAsbplayerSubtitleTracks": "Показать/скрыть дорожку субтитров в asbplayer",
         "toggleAsbplayerBlurTrack": "Размыть/проявить дорожку субтитров {{trackNumber}} в asbplayer",
         "unblurAsbplayerTrack": "Проявить дорожку субтитров {{trackNumber}} в asbplayer",
+        "toggleBlurOverlay": "Toggle blur overlay",
         "zoomInVideo": "Zoom video in",
         "zoomOutVideo": "Zoom video out",
         "panVideoLeft": "Pan video left",

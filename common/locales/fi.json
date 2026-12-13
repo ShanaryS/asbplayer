@@ -160,6 +160,7 @@
         "toggleAsbplayerSubtitleTracks": "Vaihda tekstitysraita asbplayerissä",
         "toggleAsbplayerBlurTrack": "Vaihda tekstitysraita {{trackNumber}} sumeus asbplayerissä",
         "unblurAsbplayerTrack": "Poistaa sumeus tekstitysraita {{trackNumber}} asbplayerissä",
+        "toggleBlurOverlay": "Toggle blur overlay",
         "zoomInVideo": "Zoom video in",
         "zoomOutVideo": "Zoom video out",
         "panVideoLeft": "Pan video left",

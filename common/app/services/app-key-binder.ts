@@ -316,6 +316,14 @@ export default class AppKeyBinder implements KeyBinder {
         return this.defaultKeyBinder.bindUnblurTrack(onUnblurTrack, disabledGetter, useCapture);
     }
 
+    bindToggleBlurOverlay(
+        onToggleBlurOverlay: (event: KeyboardEvent) => void,
+        disabledGetter: () => boolean,
+        useCapture?: boolean | undefined
+    ): () => void {
+        return this.defaultKeyBinder.bindToggleBlurOverlay(onToggleBlurOverlay, disabledGetter, useCapture);
+    }
+
     bindAdjustVideoAppearance(
         onAdjustVideoAppearance: (event: KeyboardEvent, adjustment: VideoAppearanceAdjustment) => void,
         disabledGetter: () => boolean,

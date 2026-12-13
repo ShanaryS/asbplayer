@@ -2,6 +2,7 @@ import { asbWarn } from '@project/common/util/log';
 import type { FileModel } from '@project/common/model';
 import { MediaFragmentErrorCode } from '@project/common/model';
 import { isActiveBlobUrl } from '@project/common/util/blob-url';
+import { hasFfmpegVideoScreenshotSource } from '@project/common/video-remux';
 
 const maxPrefixLength = 24;
 const videoReadyTimeoutMs = 5_000;
@@ -22,6 +23,9 @@ export const makeMediaFragmentFileName = (prefix: string, timestamp: number) => 
 };
 
 export const mediaFragmentErrorForFile = (file: FileModel): MediaFragmentErrorCode | undefined => {
+    if (file.remuxKey) {
+        return hasFfmpegVideoScreenshotSource(file.remuxKey) ? undefined : MediaFragmentErrorCode.fileLinkLost;
+    }
     if (file.blobUrl) {
         return isActiveBlobUrl(file.blobUrl) ? undefined : MediaFragmentErrorCode.fileLinkLost;
     }

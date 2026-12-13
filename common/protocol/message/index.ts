@@ -495,6 +495,30 @@ export interface AudioConversionFailedFromVideoMessage extends Message {
     readonly conversionId: number;
 }
 
+export type RemuxedVideoPayload =
+    | { readonly state: 'idle' | 'failed'; readonly remuxId?: never }
+    | {
+          readonly state: 'remuxing';
+          readonly remuxId: number;
+          readonly file: File;
+          readonly fileId: string;
+          readonly trackIndex: number;
+          readonly mimeType: string;
+          readonly codec: string;
+          readonly remuxKey: string;
+      };
+
+export type RemuxedVideoToVideoMessage = Message & { readonly command: 'remuxedVideo' } & RemuxedVideoPayload;
+
+export interface VideoRemuxFailedFromVideoMessage extends Message {
+    readonly command: 'videoRemuxFailed';
+    readonly remuxId: number;
+}
+
+export interface RequestRemuxedVideoFromVideoMessage extends Message {
+    readonly command: 'requestRemuxedVideo';
+}
+
 export type TranscodedAudioToVideoMessage = Message &
     TranscodedAudioPayload & {
         readonly command: 'transcodedAudio';

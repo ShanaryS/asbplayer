@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     bufferedRangeContaining,
+    combinedBufferedRange,
     createMediaSourceWindow,
     preferredMediaSource,
 } from '@project/common/audio-transcode/media-source-window';
@@ -301,5 +302,34 @@ describe('createMediaSourceWindow', () => {
         expect(ms.sourceBuffer!.ranges[0][0]).toBe(0);
 
         windowController.dispose();
+    });
+});
+
+describe('combinedBufferedRange', () => {
+    it('returns the single active stream range or the overlapping minimum when both are active', () => {
+        expect(
+            combinedBufferedRange(false, { start: 0, end: 10_000 }, false, { start: 0, end: 20_000 })
+        ).toBeUndefined();
+        expect(combinedBufferedRange(true, { start: 0, end: 10_000 }, false, undefined)).toEqual({
+            start: 0,
+            end: 10_000,
+        });
+        expect(combinedBufferedRange(false, undefined, true, { start: 5_000, end: 30_000 })).toEqual({
+            start: 5_000,
+            end: 30_000,
+        });
+        expect(combinedBufferedRange(true, { start: 0, end: 12_000 }, true, { start: 0, end: 30_000 })).toEqual({
+            start: 0,
+            end: 12_000,
+        });
+        expect(combinedBufferedRange(true, { start: 2_000, end: 30_000 }, true, { start: 0, end: 8_000 })).toEqual({
+            start: 2_000,
+            end: 8_000,
+        });
+        expect(combinedBufferedRange(true, { start: 0, end: 30_000 }, true, undefined)).toEqual({ start: 0, end: 0 });
+        expect(combinedBufferedRange(true, { start: 0, end: 10_000 }, true, { start: 60_000, end: 70_000 })).toEqual({
+            start: 60_000,
+            end: 60_000,
+        });
     });
 });

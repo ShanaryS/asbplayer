@@ -360,6 +360,7 @@
         "savedTimestamp": "Salvo: {{timestamp}}",
         "resumePlaybackPrompt": "Resume at {{time}}?",
         "resumePlaybackButton": "Resume",
+        "videoAdaptationStarted": "Adapting {{ext}} playback for browser compatibility.",
         "audioConversionStarted": "Converting {{codec}} audio due to browser compatibility, playback can begin while the conversion continues.",
         "audioNotReadyForMining": "Audio is still being converting for this subtitle, please try mining again shortly.",
         "videoLoadingDelayed": "The browser is still loading this video, playback will be available when loading finishes.",

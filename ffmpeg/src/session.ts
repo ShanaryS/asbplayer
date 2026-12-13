@@ -8,6 +8,9 @@ import type {
     FfmpegErrorCode,
     FfmpegDiagnostics,
     FfmpegRuntimeInfo,
+    VideoRemuxChunkInfo,
+    VideoRemuxGopInfo,
+    VideoRemuxInfo,
     WorkerReply,
     WorkerRequest,
     WorkerRequestBody,
@@ -62,6 +65,26 @@ export type FfmpegRuntime = {
         signal?: AbortSignal;
         onChunk: (chunk: ArrayBuffer) => void;
     }): Promise<number>;
+    openVideoRemux(options: {
+        input: Blob;
+        trackIndex: number;
+        signal?: AbortSignal;
+        onChunk: (chunk: ArrayBuffer) => void;
+    }): Promise<VideoRemuxInfo>;
+    readVideoRemux(options: {
+        handle: number;
+        signal?: AbortSignal;
+        onChunk: (chunk: ArrayBuffer) => void;
+    }): Promise<VideoRemuxChunkInfo>;
+    seekVideoRemux(options: { handle: number; targetSeconds: number; signal?: AbortSignal }): Promise<void>;
+    closeVideoRemux(options: { handle: number; signal?: AbortSignal }): Promise<void>;
+    remuxVideoGop(options: {
+        input: Blob;
+        trackIndex: number;
+        targetSeconds: number;
+        signal?: AbortSignal;
+        onChunk: (chunk: ArrayBuffer) => void;
+    }): Promise<VideoRemuxGopInfo>;
 };
 
 export type CreateFfmpegSessionOptions = {
@@ -372,6 +395,71 @@ export const createFfmpegSession = ({
                     onChunk: (chunk, trackKey) => {
                         if (trackKey !== undefined) {
                             throw new FfmpegError('protocol', 'Unexpected subtitle chunk for audio clip');
+                        }
+                        onChunk(chunk);
+                    },
+                },
+                signal
+            );
+        },
+        openVideoRemux: ({ input, trackIndex, signal, onChunk }) => {
+            if (state !== 'ready') {
+                return Promise.reject(new FfmpegError('disposed', 'The FFmpeg session is not ready'));
+            }
+            return request<VideoRemuxInfo>(
+                {
+                    operation: 'openVideoRemux',
+                    input,
+                    trackIndex,
+                    onChunk: (chunk, trackKey) => {
+                        if (trackKey !== undefined) {
+                            throw new FfmpegError('protocol', 'Unexpected subtitle chunk for video remux');
+                        }
+                        onChunk(chunk);
+                    },
+                },
+                signal
+            );
+        },
+        readVideoRemux: ({ handle, signal, onChunk }) => {
+            if (state !== 'ready') {
+                return Promise.reject(new FfmpegError('disposed', 'The FFmpeg session is not ready'));
+            }
+            return request<VideoRemuxChunkInfo>(
+                {
+                    operation: 'readVideoRemux',
+                    handle,
+                    onChunk: (chunk, trackKey) => {
+                        if (trackKey !== undefined) {
+                            throw new FfmpegError('protocol', 'Unexpected subtitle chunk for video remux');
+                        }
+                        onChunk(chunk);
+                    },
+                },
+                signal
+            );
+        },
+        seekVideoRemux: async ({ handle, targetSeconds, signal }) => {
+            if (state !== 'ready') throw new FfmpegError('disposed', 'The FFmpeg session is not ready');
+            await request<null>({ operation: 'seekVideoRemux', handle, targetSeconds }, signal);
+        },
+        closeVideoRemux: async ({ handle, signal }) => {
+            if (state !== 'ready') throw new FfmpegError('disposed', 'The FFmpeg session is not ready');
+            await request<null>({ operation: 'closeVideoRemux', handle }, signal);
+        },
+        remuxVideoGop: ({ input, trackIndex, targetSeconds, signal, onChunk }) => {
+            if (state !== 'ready') {
+                return Promise.reject(new FfmpegError('disposed', 'The FFmpeg session is not ready'));
+            }
+            return request<VideoRemuxGopInfo>(
+                {
+                    operation: 'remuxVideoGop',
+                    input,
+                    trackIndex,
+                    targetSeconds,
+                    onChunk: (chunk, trackKey) => {
+                        if (trackKey !== undefined) {
+                            throw new FfmpegError('protocol', 'Unexpected subtitle chunk for video screenshot');
                         }
                         onChunk(chunk);
                     },

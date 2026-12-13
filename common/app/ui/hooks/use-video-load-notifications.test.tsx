@@ -3,7 +3,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import type { AudioConversionState } from '@project/common/audio-transcode';
-import type { TranscodedAudioPayload } from '@project/common';
+import type { RemuxedVideoPayload, TranscodedAudioPayload } from '@project/common';
 import { useVideoLoadNotifications } from '@project/common/app/ui/hooks/use-video-load-notifications';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -40,17 +40,20 @@ const Harness = ({
     source = 'blob:video',
     conversionState = 'idle',
     conversionId = 1,
+    remux,
     deferLoadDetection = false,
 }: {
     source?: string;
     conversionState?: AudioConversionState;
     conversionId?: number;
+    remux?: RemuxedVideoPayload;
     deferLoadDetection?: boolean;
 }) => {
     const notices = useVideoLoadNotifications({
         video,
         source,
         conversion: conversionFor(conversionState, conversionId),
+        remux,
         deferLoadDetection,
     });
     return <output data-loading={notices.loading} data-conversion={notices.conversion} />;
@@ -336,5 +339,27 @@ it('does not flash a slow-load notice if the video loads quickly after dismissin
     await advance(200);
     await ready();
     await advance(10_000);
+    expect(notices()).toEqual({ loading: false, conversion: false });
+});
+
+it('shows one conversion notice window for remuxed video and does not restart when audio conversion joins', async () => {
+    readyState = HTMLMediaElement.HAVE_ENOUGH_DATA;
+    const remux: RemuxedVideoPayload = {
+        state: 'remuxing',
+        remuxId: 1,
+        file: new File(['mkv'], 'episode.mkv'),
+        fileId: 'video-1',
+        trackIndex: 0,
+        mimeType: 'video/mp4; codecs="avc1.640028"',
+        codec: 'avc1.640028',
+        remuxKey: 'ffmpeg-video:video-1:0:1',
+    };
+    await render({ remux, conversionState: 'idle' });
+    expect(notices()).toEqual({ loading: false, conversion: true });
+    await advance(2_000);
+    await render({ remux, conversionState: 'on-demand', conversionId: 1 });
+    await advance(2_999);
+    expect(notices()).toEqual({ loading: false, conversion: true });
+    await advance(1);
     expect(notices()).toEqual({ loading: false, conversion: false });
 });

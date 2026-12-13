@@ -8,6 +8,7 @@ import {
 } from '@project/common/media-fragment/media-fragment-base';
 import type { MediaFragmentData } from '@project/common/media-fragment/media-fragment-base';
 import type { FileModel, MediaFragmentErrorCode } from '@project/common/model';
+import { getFfmpegVideoScreenshotSource } from '@project/common/video-remux';
 
 export const defaultJpegCompressionQuality = 0.85;
 
@@ -147,8 +148,54 @@ export class JpegFileMediaFragmentData implements MediaFragmentData {
     }
 
     private async _renderCanvas(): Promise<HTMLCanvasElement> {
+        if (this._file.remuxKey) return this._renderRemuxedCanvas(this._file.remuxKey);
         const video = await this._videoElement(this._file);
-        const calculateCurrentTime = () => Math.max(0, Math.min(video.duration, this._timestamp / 1000));
+        return this._seekAndDrawVideo(video, this._timestamp / 1000);
+    }
+
+    private async _renderRemuxedCanvas(remuxKey: string): Promise<HTMLCanvasElement> {
+        const source = getFfmpegVideoScreenshotSource(remuxKey);
+        if (!source) throw new Error('The source file is no longer available for video screenshots');
+
+        const targetSeconds = Math.max(0, this._timestamp / 1000);
+        const liveVideo = source.liveVideo?.();
+        if (
+            liveVideo &&
+            liveVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+            liveVideo.videoWidth > 0 &&
+            Math.abs(liveVideo.currentTime - targetSeconds) <= 0.15
+        ) {
+            return this._drawCanvas(liveVideo);
+        }
+
+        const controller = new AbortController();
+        this._canvasPromiseReject = (error) => controller.abort(error);
+        const { blob, startSeconds } = await source.remuxGop({
+            file: source.file,
+            trackIndex: source.trackIndex,
+            targetSeconds,
+            signal: controller.signal,
+        });
+        if (controller.signal.aborted) {
+            throw controller.signal.reason instanceof Error
+                ? controller.signal.reason
+                : new CancelledMediaFragmentDataRenderingError();
+        }
+
+        const blobUrl = URL.createObjectURL(blob);
+        let tempVideo: HTMLVideoElement | undefined;
+        try {
+            tempVideo = await createVideoElement(blobUrl);
+            const relativeSeconds = Math.max(0, targetSeconds - startSeconds);
+            return await this._seekAndDrawVideo(tempVideo, relativeSeconds);
+        } finally {
+            disposeVideoElement(tempVideo);
+            URL.revokeObjectURL(blobUrl);
+        }
+    }
+
+    private _seekAndDrawVideo(video: HTMLVideoElement, targetSeconds: number): Promise<HTMLCanvasElement> {
+        const calculateCurrentTime = () => Math.max(0, Math.min(video.duration, targetSeconds));
 
         return new Promise((resolve, reject) => {
             let settled = false;

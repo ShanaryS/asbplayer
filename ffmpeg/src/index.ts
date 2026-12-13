@@ -22,5 +22,8 @@ export type {
     FfmpegErrorCode,
     FfmpegLibraryInfo,
     FfmpegRuntimeInfo,
+    VideoRemuxChunkInfo,
+    VideoRemuxGopInfo,
+    VideoRemuxInfo,
     WorkerRequest,
 } from '@project/ffmpeg/protocol';

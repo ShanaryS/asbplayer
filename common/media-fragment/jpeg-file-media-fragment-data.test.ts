@@ -3,7 +3,12 @@ import {
     CancelledMediaFragmentDataRenderingError,
     createVideoElement,
 } from '@project/common/media-fragment/media-fragment-base';
+import { MediaFragmentErrorCode } from '@project/common/model';
 import type { FileModel } from '@project/common/model';
+import {
+    registerFfmpegVideoScreenshotSource,
+    unregisterFfmpegVideoScreenshotSource,
+} from '@project/common/video-remux';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { MockedFunction } from 'vitest';
 
@@ -177,4 +182,59 @@ it('registers seek listeners before seeking and clears listeners after render se
     expect(video.listenerCount('seeked')).toEqual(0);
     expect(video.listenerCount('error')).toEqual(0);
     expect(video.listenerCount('loadedmetadata')).toEqual(0);
+});
+
+it('captures remuxed video screenshots from live <video> when timestamps match, or via 1-GOP MP4 remux otherwise', async () => {
+    const createVideoElementMock = createVideoElement as MockedFunction<typeof createVideoElement>;
+    const tempVideo = new MockVideoElement();
+    tempVideo.duration = 4;
+    createVideoElementMock.mockResolvedValue(tempVideo as unknown as HTMLVideoElement);
+    mockCanvasCreation();
+
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:remux-gop');
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const remuxGop = vi.fn(async () => ({
+        blob: new Blob(['mp4'], { type: 'video/mp4' }),
+        startSeconds: 60,
+        endSeconds: 64,
+    }));
+    const liveVideo = {
+        readyState: HTMLMediaElement.HAVE_CURRENT_DATA,
+        videoWidth: 1920,
+        videoHeight: 1080,
+        currentTime: 12.05,
+    } as unknown as HTMLVideoElement;
+
+    const remuxKey = 'ffmpeg-video:test:0:1';
+    const remuxedFile: FileModel = { name: 'episode.mkv', blobUrl: 'blob:episode', remuxKey };
+    registerFfmpegVideoScreenshotSource(remuxKey, {
+        file: new File(['mkv'], 'episode.mkv'),
+        trackIndex: 0,
+        remuxGop,
+        liveVideo: () => liveVideo,
+    });
+    try {
+        // Fast path: live <video> is already at ~12.05s
+        const liveShot = new JpegFileMediaFragmentData(remuxedFile, 12_000, 0, 0, false);
+        expect(liveShot.error).toBeUndefined();
+        await expect(liveShot.dataUrl()).resolves.toEqual(mediaFragmentDataUrl);
+        expect(remuxGop).not.toHaveBeenCalled();
+
+        // Arbitrary timestamp path: 62.5s -> GOP starts at 60s -> seek tempVideo to 2.5s
+        const retimeShot = liveShot.atTimestamp(62_500);
+        const renderPromise = retimeShot.dataUrl();
+        await flushAsync();
+        await flushAsync();
+        expect(remuxGop).toHaveBeenCalledWith(expect.objectContaining({ trackIndex: 0, targetSeconds: 62.5 }));
+        expect(tempVideo.currentTime).toBeCloseTo(2.5, 4);
+        tempVideo.dispatch('seeked');
+        await expect(renderPromise).resolves.toEqual(mediaFragmentDataUrl);
+        expect(createObjectURL).toHaveBeenCalledTimes(1);
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:remux-gop');
+    } finally {
+        unregisterFfmpegVideoScreenshotSource(remuxKey);
+    }
+
+    const lostShot = new JpegFileMediaFragmentData(remuxedFile, 12_000, 0, 0, false);
+    expect(lostShot.error).toBe(MediaFragmentErrorCode.fileLinkLost);
 });

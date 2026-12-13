@@ -100,9 +100,24 @@ export interface MediaBufferedRange {
     readonly end: number;
 }
 
-/** Shared sliding-window bounds used by on-demand media streams. */
+/** Shared sliding-window bounds used by both on-demand audio and remuxed video. */
 export const defaultMediaWindowBehindSec = 10;
 export const defaultMediaWindowAheadSec = 30;
+
+/** Combine active on-demand buffered ranges, returning the overlapping minimum when both streams are active. */
+export const combinedBufferedRange = (
+    activeAudio: boolean,
+    audioRange: MediaBufferedRange | undefined,
+    activeVideo: boolean,
+    videoRange: MediaBufferedRange | undefined
+): MediaBufferedRange | undefined => {
+    if (!activeAudio && !activeVideo) return;
+    if (activeAudio && !activeVideo) return audioRange;
+    if (!activeAudio && activeVideo) return videoRange;
+    if (!audioRange || !videoRange) return { start: 0, end: 0 };
+    const start = Math.max(audioRange.start, videoRange.start);
+    return { start, end: Math.max(start, Math.min(audioRange.end, videoRange.end)) };
+};
 
 /**
  * Reusable sliding-window MSE / ManagedMediaSource controller for on-demand pull-based streams.

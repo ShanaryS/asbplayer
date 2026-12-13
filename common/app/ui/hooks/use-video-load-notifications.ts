@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { asbTrace } from '@project/common/util/log';
-import type { TranscodedAudioPayload } from '@project/common';
+import type { RemuxedVideoPayload, TranscodedAudioPayload } from '@project/common';
 
 const videoLoadNoticeDelayMs = 3_000;
 const conversionNoticeDurationMs = 5_000;
@@ -15,11 +15,13 @@ export const useVideoLoadNotifications = ({
     video,
     source,
     conversion,
+    remux,
     deferLoadDetection,
 }: {
     video: HTMLVideoElement | undefined;
     source: string;
     conversion: TranscodedAudioPayload;
+    remux?: RemuxedVideoPayload;
     deferLoadDetection: boolean;
 }) => {
     const [load, setLoad] = useState<{
@@ -33,14 +35,19 @@ export const useVideoLoadNotifications = ({
     const [conversionNotice, setConversionNotice] = useState<{
         video: HTMLVideoElement;
         source: string;
-        conversionId: number;
+        noticeKey: string;
         expired: boolean;
     }>();
     const extendConversionRef = useRef<() => void>(undefined);
-    const conversionId = conversion.state === 'on-demand' ? conversion.conversionId : undefined;
+    const noticeKey =
+        remux?.state === 'remuxing'
+            ? `remux:${remux.remuxId}`
+            : conversion.state === 'on-demand'
+              ? `audio:${conversion.conversionId}`
+              : undefined;
 
     useEffect(() => {
-        if (!video || !source || conversionId === undefined) {
+        if (!video || !source || noticeKey === undefined) {
             extendConversionRef.current = undefined;
             setConversionNotice(undefined);
             return;
@@ -48,7 +55,7 @@ export const useVideoLoadNotifications = ({
         let expired = false;
         const expire = () => {
             expired = true;
-            setConversionNotice({ video, source, conversionId, expired: true });
+            setConversionNotice({ video, source, noticeKey, expired: true });
         };
         let conversionTimer = setTimeout(expire, conversionNoticeDurationMs);
         extendConversionRef.current = () => {
@@ -56,12 +63,12 @@ export const useVideoLoadNotifications = ({
             clearTimeout(conversionTimer);
             conversionTimer = setTimeout(expire, delayedNoticeMinimumDurationMs); // Extend an existing conversion notice, without reviving one that already expired.
         };
-        setConversionNotice({ video, source, conversionId, expired: false });
+        setConversionNotice({ video, source, noticeKey, expired: false });
         return () => {
             clearTimeout(conversionTimer);
             extendConversionRef.current = undefined;
         };
-    }, [video, source, conversionId]);
+    }, [video, source, noticeKey]);
 
     useEffect(() => {
         if (!video || !source) {
@@ -143,10 +150,10 @@ export const useVideoLoadNotifications = ({
     const conversionExpired =
         conversionNotice?.video === video &&
         conversionNotice?.source === source &&
-        conversionNotice?.conversionId === conversionId &&
+        conversionNotice?.noticeKey === noticeKey &&
         conversionNotice.expired;
     return {
         loading: Boolean(current && load?.delayed && (!load.ready || !load.loadNoticeMinimumElapsed)),
-        conversion: Boolean(current && conversionId !== undefined && !conversionExpired),
+        conversion: Boolean(current && noticeKey !== undefined && !conversionExpired),
     };
 };

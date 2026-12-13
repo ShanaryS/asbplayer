@@ -24,7 +24,10 @@ import type {
     RequestSubtitlesResponse,
     VideoTabModel,
     TranscodedAudioPayload,
+    RemuxedVideoPayload,
 } from '@project/common';
+import type { VideoRemuxHost } from '@project/common/video-remux';
+import { useRemuxedVideo } from '@project/common/app/ui/hooks/use-remuxed-video';
 
 import { ApplyStrategy, TokenState, VideoSubtitleSplitBehavior } from '@project/common/settings';
 import type { AsbplayerSettings, SettingsProvider, TokenStatus } from '@project/common/settings';
@@ -155,6 +158,7 @@ function pause(clock: Clock, mediaAdapter: MediaAdapter, forwardToMedia: boolean
 interface PlayerProps {
     subtitleProducer?: SubtitleSourceProducer;
     audioTranscodeHost?: AudioTranscodeHost;
+    videoRemuxHost?: VideoRemuxHost;
     subtitlePickerOpen: boolean;
     resumePlaybackBlocked: boolean;
     sources?: MediaSources;
@@ -236,6 +240,27 @@ function toTranscodedAudioPayload(conversion: ReturnType<typeof useTranscodedAud
     }
 }
 
+function toRemuxedVideoPayload(remux: ReturnType<typeof useRemuxedVideo>): RemuxedVideoPayload {
+    switch (remux.state) {
+        case 'idle':
+        case 'probing':
+            return { state: 'idle' };
+        case 'failed':
+            return { state: 'failed' };
+        case 'remuxing':
+            return {
+                state: 'remuxing',
+                remuxId: remux.remuxId,
+                file: remux.file,
+                fileId: remux.fileId,
+                trackIndex: remux.trackIndex,
+                mimeType: remux.mimeType,
+                codec: remux.codec,
+                remuxKey: remux.remuxKey,
+            };
+    }
+}
+
 // Apply offsets to the latest state so late offset messages preserve newly loaded subtitles.
 const subtitleOffsetUpdate = (offset: number) => (subtitles: DisplaySubtitleModel[] | undefined) => {
     if (subtitles === undefined) return subtitles;
@@ -254,6 +279,7 @@ function PlayerComponent(
     {
         sources,
         audioTranscodeHost,
+        videoRemuxHost,
         subtitleProducer,
         subtitlePickerOpen,
         resumePlaybackBlocked,
@@ -334,7 +360,16 @@ function PlayerComponent(
     const tabId = tab?.id;
     const tabSrc = tab?.src;
     const playbackPositionKey = videoFile?.file.name;
-    const transcodedAudio = useTranscodedAudio(videoFile, audioTranscodeHost, sources?.audioTrackIndex);
+    const remuxedVideo = useRemuxedVideo(videoFile, videoRemuxHost);
+    const failVideoRemux = remuxedVideo.fail;
+    const remuxedVideoRef = useRef(remuxedVideo);
+    remuxedVideoRef.current = remuxedVideo;
+    const transcodedAudio = useTranscodedAudio(
+        remuxedVideo.state === 'probing' ? undefined : videoFile,
+        audioTranscodeHost,
+        sources?.audioTrackIndex,
+        remuxedVideo.state === 'remuxing'
+    );
     const failAudioConversion = transcodedAudio.fail;
     const transcodedAudioRef = useRef(transcodedAudio);
     transcodedAudioRef.current = transcodedAudio;
@@ -1091,6 +1126,11 @@ function PlayerComponent(
         // The channel caches this state so a newly subscribed frame can request it before video readiness.
         channel.transcodedAudio(toTranscodedAudioPayload(transcodedAudio));
     }, [channel, transcodedAudio]);
+    useEffect(() => {
+        if (channel === undefined) return;
+
+        channel.remuxedVideo(toRemuxedVideoPayload(remuxedVideo));
+    }, [channel, remuxedVideo]);
     useSubtitlePickerPlayback(subtitlePickerOpen, channel);
     useEffect(
         () =>
@@ -1103,6 +1143,11 @@ function PlayerComponent(
         setAudioBufferedRange(channel?.audioSeekableRange);
         return channel?.onAudioBuffered(setAudioBufferedRange);
     }, [channel]);
+    useEffect(
+        () =>
+            channel?.onVideoRemuxFailed((remuxId) => failVideoRemux(remuxId, new Error('Video remux playback failed'))),
+        [channel, failVideoRemux]
+    );
     useEffect(() => channel?.ankiSettings(settings), [channel, settings]);
     useEffect(() => channel?.miscSettings(settings), [channel, settings]);
     useEffect(
@@ -1205,6 +1250,10 @@ function PlayerComponent(
                                           audioTrack: channel?.selectedAudioTrack,
                                           playbackRate: channel?.playbackRate,
                                           transcodedAudio: transcodedAudioSource,
+                                          remuxKey:
+                                              remuxedVideoRef.current.state === 'remuxing'
+                                                  ? remuxedVideoRef.current.remuxKey
+                                                  : undefined,
                                       }
                                     : undefined,
                                 audio,
@@ -1306,16 +1355,22 @@ function PlayerComponent(
     }, [miningContext, clock, mediaAdapter]);
 
     useEffect(() => {
-        if (videoPopOut && videoFileUrl && channelId) {
+        if (videoPopOut && videoFileUrl && channelId && remuxedVideo.state !== 'probing') {
             window.open(
-                origin + '?video=' + encodeURIComponent(videoFileUrl) + '&channel=' + channelId + '&popout=true',
+                origin +
+                    '?video=' +
+                    encodeURIComponent(videoFileUrl) +
+                    '&channel=' +
+                    channelId +
+                    '&popout=true' +
+                    (remuxedVideo.state === 'remuxing' || remuxedVideo.state === 'failed' ? '&remux=true' : ''),
                 'asbplayer-video-' + videoFileUrl,
                 'resizable,width=800,height=450'
             );
         }
 
         setLastJumpToTopTimestamp(Date.now());
-    }, [videoPopOut, channelId, videoFileUrl, videoFrameRef, videoChannelRef, origin]);
+    }, [videoPopOut, channelId, videoFileUrl, videoFrameRef, videoChannelRef, origin, remuxedVideo.state]);
 
     const handlePlay = useCallback(() => play(clock, mediaAdapter, true), [clock, mediaAdapter, play]);
     const handlePause = useCallback(() => pause(clock, mediaAdapter, true), [clock, mediaAdapter]);
@@ -1408,6 +1463,10 @@ function PlayerComponent(
                                               clipKey:
                                                   miningAudio.state === 'on-demand' ? miningAudio.clipKey : undefined,
                                           }),
+                                          remuxKey:
+                                              remuxedVideoRef.current.state === 'remuxing'
+                                                  ? remuxedVideoRef.current.remuxKey
+                                                  : undefined,
                                       },
                             ...cardTextFieldValues,
                         },
@@ -1871,22 +1930,27 @@ function PlayerComponent(
                         }
                     >
                         {statisticsOverlay}
-                        <iframe
-                            ref={videoFrameRef}
-                            className={classes.videoFrame}
-                            style={{
-                                pointerEvents: subtitlePlayerResizing ? 'none' : 'auto',
-                            }}
-                            src={
-                                origin +
-                                '?video=' +
-                                encodeURIComponent(videoFileUrl!) +
-                                '&channel=' +
-                                channelId +
-                                '&popout=false'
-                            }
-                            title="asbplayer"
-                        />
+                        {remuxedVideo.state !== 'probing' && (
+                            <iframe
+                                ref={videoFrameRef}
+                                className={classes.videoFrame}
+                                style={{
+                                    pointerEvents: subtitlePlayerResizing ? 'none' : 'auto',
+                                }}
+                                src={
+                                    origin +
+                                    '?video=' +
+                                    encodeURIComponent(videoFileUrl!) +
+                                    '&channel=' +
+                                    channelId +
+                                    '&popout=false' +
+                                    (remuxedVideo.state === 'remuxing' || remuxedVideo.state === 'failed'
+                                        ? '&remux=true'
+                                        : '')
+                                }
+                                title="asbplayer"
+                            />
+                        )}
                     </Grid>
                 )}
 
@@ -1912,7 +1976,11 @@ function PlayerComponent(
                             clock={clock}
                             length={calculateLengthMs(videoDurationRef)}
                             displayLength={calculateLengthMs(videoDurationRef, subtitles)}
-                            bufferedRange={transcodedAudio.state === 'on-demand' ? audioBufferedRange : undefined}
+                            bufferedRange={
+                                transcodedAudio.state === 'on-demand' || remuxedVideo.state === 'remuxing'
+                                    ? audioBufferedRange
+                                    : undefined
+                            }
                             audioTracks={transcodedAudio.required ? undefined : audioTracks}
                             selectedAudioTrack={selectedAudioTrack}
                             tabs={(!videoFileUrl && availableTabs) || undefined}

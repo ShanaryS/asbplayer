@@ -40,6 +40,22 @@ export type AudioStreamChunkInfo = {
     readonly eof: boolean;
 };
 
+export type VideoRemuxInfo = {
+    readonly handle: number;
+    readonly duration: number;
+};
+
+export type VideoRemuxChunkInfo = {
+    readonly start: number;
+    readonly end: number;
+    readonly eof: boolean;
+};
+
+export type VideoRemuxGopInfo = {
+    readonly start: number;
+    readonly end: number;
+};
+
 export type FfmpegLibraryInfo = {
     name: string;
     version: number;
@@ -126,6 +142,30 @@ export type WorkerRequest = RequestBase &
               trackIndex: number;
               startSeconds: number;
               endSeconds: number;
+          }
+        | {
+              operation: 'openVideoRemux';
+              input: Blob;
+              trackIndex: number;
+          }
+        | {
+              operation: 'readVideoRemux';
+              handle: number;
+          }
+        | {
+              operation: 'seekVideoRemux';
+              handle: number;
+              targetSeconds: number;
+          }
+        | {
+              operation: 'closeVideoRemux';
+              handle: number;
+          }
+        | {
+              operation: 'remuxVideoGop';
+              input: Blob;
+              trackIndex: number;
+              targetSeconds: number;
           }
     );
 

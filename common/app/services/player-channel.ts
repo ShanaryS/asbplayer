@@ -9,6 +9,10 @@ import type {
     AudioTrackSelectedToVideoMessage,
     TranscodedAudioPayload,
     TranscodedAudioToVideoMessage,
+    RemuxedVideoPayload,
+    RemuxedVideoToVideoMessage,
+    VideoRemuxFailedFromVideoMessage,
+    RequestRemuxedVideoFromVideoMessage,
     CardTextFieldValues,
     CopyMessage,
     CopyToVideoMessage,
@@ -64,6 +68,7 @@ export default class PlayerChannel {
     private currentTimeCallbacks: ((currentTime: number) => void)[];
     private audioTrackSelectedCallbacks: ((id: string) => void)[];
     private transcodedAudioCallbacks: ((audio: TranscodedAudioPayload) => void)[];
+    private remuxedVideoCallbacks: ((video: RemuxedVideoPayload) => void)[];
     private closeCallbacks: (() => void)[];
     private subtitlesCallbacks: ((subtitles: SubtitleModel[], subtitleFileName: string) => void)[];
     private subtitleSourceCallbacks: ((update: SubtitleSourceUpdate) => void)[] = [];
@@ -102,6 +107,7 @@ export default class PlayerChannel {
         this.currentTimeCallbacks = [];
         this.audioTrackSelectedCallbacks = [];
         this.transcodedAudioCallbacks = [];
+        this.remuxedVideoCallbacks = [];
         this.closeCallbacks = [];
         this.readyCallbacks = [];
         this.subtitlesCallbacks = [];
@@ -173,6 +179,15 @@ export default class PlayerChannel {
                     const { command, ...payload } = event.data as TranscodedAudioToVideoMessage;
 
                     for (const callback of this.transcodedAudioCallbacks) {
+                        callback(payload);
+                    }
+                    break;
+                }
+                case 'remuxedVideo': {
+                    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                    const { command, ...payload } = event.data as RemuxedVideoToVideoMessage;
+
+                    for (const callback of this.remuxedVideoCallbacks) {
                         callback(payload);
                     }
                     break;
@@ -353,6 +368,21 @@ export default class PlayerChannel {
 
     requestTranscodedAudio() {
         this.channel?.postMessage({ command: 'requestTranscodedAudio' });
+    }
+
+    videoRemuxFailed(remuxId: number) {
+        const message: VideoRemuxFailedFromVideoMessage = { command: 'videoRemuxFailed', remuxId };
+        this.channel?.postMessage(message);
+    }
+
+    requestRemuxedVideo() {
+        const message: RequestRemuxedVideoFromVideoMessage = { command: 'requestRemuxedVideo' };
+        this.channel?.postMessage(message);
+    }
+
+    onRemuxedVideo(callback: (video: RemuxedVideoPayload) => void) {
+        this.remuxedVideoCallbacks.push(callback);
+        return () => this._remove(callback, this.remuxedVideoCallbacks);
     }
 
     audioBuffered(range: { readonly start: number; readonly end: number } | undefined) {
@@ -623,6 +653,7 @@ export default class PlayerChannel {
             this.currentTimeCallbacks = [];
             this.audioTrackSelectedCallbacks = [];
             this.transcodedAudioCallbacks = [];
+            this.remuxedVideoCallbacks = [];
             this.closeCallbacks = [];
             this.readyCallbacks = [];
             this.subtitlesCallbacks = [];

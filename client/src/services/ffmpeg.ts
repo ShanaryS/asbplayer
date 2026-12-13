@@ -2,9 +2,13 @@ import project from '@project/common/project';
 import { supportsStreamingAudio } from '@project/common/audio-transcode/streaming-audio';
 import type { AudioTranscodeHost } from '@project/common/audio-transcode';
 import { clipAudioTrack, openAudioStreamTrack } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
+import type { AcquiredFfmpegRuntime } from '@project/common/audio-transcode/ffmpeg-audio-transcoder';
 import { extractSubtitleTracks } from '@project/common/embedded-subtitles/ffmpeg-subtitle-extractor';
 import type { SubtitleHost } from '@project/common/embedded-subtitles/subtitle-source';
+import type { VideoRemuxHost } from '@project/common/video-remux';
+import { openVideoRemuxTrack, remuxVideoGopTrack } from '@project/common/video-remux/ffmpeg-video-remuxer';
 import { createFfmpegObjectUrls, createFfmpegSession, ffmpegMetadata, unpackFfmpegRuntime } from '@project/ffmpeg';
+import type { FfmpegSession } from '@project/ffmpeg';
 import { prepareFfmpegRuntimeArchive } from '@project/client/src/services/ffmpeg-cache';
 import { asbError, asbTrace, asbWarn } from '@project/common/util/log';
 
@@ -68,10 +72,52 @@ const createSession = ({ signal }: { signal: AbortSignal }) => {
     return session;
 };
 
+// Share one FFmpeg worker between concurrent video remux and audio transcode streams in the same document.
+let sharedPlaybackSession: FfmpegSession | undefined;
+let sharedPlaybackRefs = 0;
+
+const acquireSharedPlaybackRuntime = async (signal: AbortSignal): Promise<AcquiredFfmpegRuntime> => {
+    signal.throwIfAborted();
+    if (
+        !sharedPlaybackSession ||
+        sharedPlaybackSession.state === 'failed' ||
+        sharedPlaybackSession.state === 'disposed'
+    ) {
+        sharedPlaybackSession = createSession({ signal: new AbortController().signal });
+        sharedPlaybackRefs = 0;
+    }
+    const session = sharedPlaybackSession;
+    ++sharedPlaybackRefs;
+    let released = false;
+    const release = () => {
+        if (released) return;
+        released = true;
+        if (sharedPlaybackSession !== session) return;
+        --sharedPlaybackRefs;
+        if (sharedPlaybackRefs <= 0) {
+            sharedPlaybackRefs = 0;
+            sharedPlaybackSession = undefined;
+            session.dispose();
+        }
+    };
+    try {
+        const runtime = await session.load({ signal });
+        return { sessionId: session.id, runtime, release };
+    } catch (error) {
+        release();
+        throw error;
+    }
+};
+
 export const webAudioTranscodeHost: AudioTranscodeHost = {
     supportsAudioPlayback: supportsStreamingAudio,
-    openAudioStream: (options) => openAudioStreamTrack({ ...options, createSession }),
+    openAudioStream: (options) => openAudioStreamTrack({ ...options, acquireRuntime: acquireSharedPlaybackRuntime }),
     clipAudio: (options) => clipAudioTrack({ ...options, createSession }),
+};
+
+export const webVideoRemuxHost: VideoRemuxHost = {
+    openVideoRemux: (options) => openVideoRemuxTrack({ ...options, acquireRuntime: acquireSharedPlaybackRuntime }),
+    remuxVideoGop: (options) => remuxVideoGopTrack({ ...options, createSession }),
 };
 
 export const webSubtitleHost: SubtitleHost = {

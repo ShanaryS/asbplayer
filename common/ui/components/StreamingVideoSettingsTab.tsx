@@ -336,7 +336,10 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
                                                 <TableCell align="left">{metadata.title}</TableCell>
                                                 <TableCell align="right">
                                                     <Badge
-                                                        invisible={!pageSettingsHasModifications(page)}
+                                                        invisible={
+                                                            !pageSettingsHasModifications(page) &&
+                                                            page.appearance === undefined
+                                                        }
                                                         color="primary"
                                                         badgeContent=" "
                                                         variant="dot"

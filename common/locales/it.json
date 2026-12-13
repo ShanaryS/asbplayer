@@ -160,6 +160,12 @@
         "toggleAsbplayerSubtitleTracks": "Attiva/disattiva la traccia del sottotitolo nell'asbplayer",
         "toggleAsbplayerBlurTrack": "Attiva/disattiva la sfocatura dei sottotitoli {{trackNumber}} in asbplayer",
         "unblurAsbplayerTrack": "Togli sfocatura dalla traccia sottotitoli {{trackNumber}} in asbplayer",
+        "zoomInVideo": "Zoom video in",
+        "zoomOutVideo": "Zoom video out",
+        "panVideoLeft": "Pan video left",
+        "panVideoRight": "Pan video right",
+        "panVideoUp": "Pan video up",
+        "panVideoDown": "Pan video down",
         "toggleAutoPause": "Attiva/Disattiva pausa automatica",
         "toggleCondensedPlayback": "Attiva/Disattiva riproduzione condensata",
         "toggleFastForwardPlayback": "Attiva/Disattiva riproduzione in avanzamento rapido",
@@ -768,7 +774,21 @@
         "webSocketInterface": "Interfaccia WebSocket",
         "yomitanHelperText": "Le istruzioni per configurare l'API Yomitan sono <0>qui</0>.",
         "seekableTracks": "Tracce dei sottotitoli influenzate dalle modalità di riproduzione e dalle scorciatoie da tastiera",
-        "autoCopyableTracks": "Tracce dei sottotitoli idonee per la copia automatica"
+        "autoCopyableTracks": "Tracce dei sottotitoli idonee per la copia automatica",
+        "video": {
+            "appearance": "Video appearance",
+            "appHelperText": "Applies to videos played in the app. Streaming sites are adjusted individually in the streaming video settings.",
+            "brightness": "Brightness",
+            "contrast": "Contrast",
+            "saturation": "Saturation",
+            "fit": "Scaling",
+            "fitContain": "Fit",
+            "fitCover": "Fill",
+            "fitFill": "Stretch",
+            "zoom": "Zoom",
+            "positionX": "Horizontal position",
+            "positionY": "Vertical position"
+        }
     },
     "statistics": {
         "title": "Statistiche",

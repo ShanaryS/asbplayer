@@ -1,3 +1,5 @@
+import type { VideoAppearance } from '@project/common/video-appearance';
+import { renderedVideoRect, visibleElementRect } from '@project/common/video-appearance';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface Position {
@@ -28,30 +30,8 @@ interface Params {
     setSize: React.Dispatch<React.SetStateAction<Size>>;
     minWidth: number;
     minHeight: number;
+    videoAppearance: VideoAppearance;
 }
-
-const renderedVideoRect = (videoRect: DOMRect, videoElement: HTMLVideoElement) => {
-    const { videoWidth, videoHeight } = videoElement;
-
-    if (videoWidth <= 0 || videoHeight <= 0) {
-        return {
-            left: videoRect.left,
-            top: videoRect.top,
-            width: videoRect.width,
-            height: videoRect.height,
-        };
-    }
-
-    const scale = Math.min(videoRect.width / videoWidth, videoRect.height / videoHeight);
-    const width = videoWidth * scale;
-    const height = videoHeight * scale;
-    return {
-        left: videoRect.left + (videoRect.width - width) / 2,
-        top: videoRect.top + (videoRect.height - height) / 2,
-        width,
-        height,
-    };
-};
 
 export const useOverlayBounds = ({
     anchorRef,
@@ -62,6 +42,7 @@ export const useOverlayBounds = ({
     setSize,
     minWidth,
     minHeight,
+    videoAppearance,
 }: Params) => {
     const [bounds, setBounds] = useState<OverlayBounds>();
     const boundsRef = useRef<OverlayBounds | undefined>(undefined);
@@ -90,16 +71,21 @@ export const useOverlayBounds = ({
         }
 
         const anchorRect = anchorElement.getBoundingClientRect();
-        const containerRect = containerElement.getBoundingClientRect();
+        const containerRect = visibleElementRect(containerElement);
 
         if (containerRect.width <= 0 || containerRect.height <= 0) {
             return null;
         }
 
-        // For <video>, only constrain to rendered content (exclude letterbox black bars).
+        // For <video>, only constrain to rendered content (exclude letterbox black bars and cropped parts).
         const targetRect =
             containerElement instanceof HTMLVideoElement
-                ? renderedVideoRect(containerRect, containerElement)
+                ? renderedVideoRect(
+                      containerRect,
+                      containerElement.videoWidth,
+                      containerElement.videoHeight,
+                      videoAppearance
+                  )
                 : {
                       left: containerRect.left,
                       top: containerRect.top,
@@ -115,7 +101,7 @@ export const useOverlayBounds = ({
             viewportLeft: targetRect.left,
             viewportTop: targetRect.top,
         };
-    }, [anchorRef, containerRef]);
+    }, [anchorRef, containerRef, videoAppearance]);
 
     const syncBounds = useCallback(() => {
         const nextBounds = containerBounds();

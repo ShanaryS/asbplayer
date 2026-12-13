@@ -1,4 +1,5 @@
 import type Binding from '@project/extension/src/services/binding';
+import { visibleElementRect } from '@project/common/video-appearance';
 
 interface Touch {
     x: number;
@@ -28,7 +29,9 @@ export class MobileGestureController {
         }
 
         this._startTouchListener = (event: TouchEvent) => {
-            this._startTouch = { x: event.changedTouches[0].clientX, timestamp: Date.now() };
+            // Several fingers make another gesture, such as panning the video
+            this._startTouch =
+                event.touches.length > 1 ? undefined : { x: event.changedTouches[0].clientX, timestamp: Date.now() };
         };
         this._endTouchListener = (event: TouchEvent) => {
             if (!this._startTouch) {
@@ -54,7 +57,7 @@ export class MobileGestureController {
     }
 
     private _insideRect(x: number, y: number): boolean {
-        const rect = this._context.video.getBoundingClientRect();
+        const rect = visibleElementRect(this._context.video);
         return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
     }
 

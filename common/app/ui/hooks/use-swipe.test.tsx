@@ -10,10 +10,13 @@ import type { Direction } from '@project/common/app/ui/hooks/use-swipe';
 let root: Root;
 let container: HTMLDivElement;
 
-const dispatchTouch = (type: 'touchstart' | 'touchend', clientX: number, clientY: number) => {
+// fingers is how many fingers are on the screen when a finger lands, and how many remain when one lifts
+const dispatchTouch = (type: 'touchstart' | 'touchend', clientX: number, clientY: number, fingers?: number) => {
     const event = new Event(type, { bubbles: true }) as TouchEvent;
-    Object.defineProperty(event, 'changedTouches', {
-        value: [{ clientX, clientY }],
+    const touch = { clientX, clientY };
+    Object.defineProperty(event, 'changedTouches', { value: [touch] });
+    Object.defineProperty(event, 'touches', {
+        value: Array.from({ length: fingers ?? (type === 'touchstart' ? 1 : 0) }, () => touch),
     });
     document.dispatchEvent(event);
 };
@@ -85,6 +88,28 @@ describe('useSwipe', () => {
             dispatchTouch('touchstart', 100, 100);
             vi.advanceTimersByTime(100);
             dispatchTouch('touchend', 160, 220);
+        });
+        expect(swipes).toEqual([]);
+    });
+
+    it('ignores fingers that move along with others, which make another gesture', async () => {
+        const swipes: Direction[] = [];
+
+        const Harness = () => {
+            useSwipe({ onSwipe: (direction) => swipes.push(direction), distance: 50, ms: 500 });
+            return null;
+        };
+
+        await act(async () => root.render(<Harness />));
+
+        await act(async () => {
+            dispatchTouch('touchstart', 200, 100);
+            dispatchTouch('touchstart', 300, 100, 2);
+            dispatchTouch('touchstart', 400, 100, 3);
+            vi.advanceTimersByTime(100);
+            dispatchTouch('touchend', 100, 100, 2);
+            dispatchTouch('touchend', 200, 100, 1);
+            dispatchTouch('touchend', 300, 100);
         });
         expect(swipes).toEqual([]);
     });

@@ -144,6 +144,8 @@ import { isVideoInPictureInPicture, usePictureInPicture } from '@project/common/
 import MobileVideoOverlay from '@project/common/ui/components/MobileVideoOverlay';
 import { useTouchSelectedToken } from '@project/common/app/ui/hooks/use-touch-selected-token';
 import BlurOverlay from '@project/common/app/ui/components/BlurOverlay';
+import type { VideoAppearanceStore } from '@project/common/video-appearance/video-appearance-controller';
+import { useVideoAppearanceController } from '@project/common/app/ui/hooks/use-video-appearance-controller';
 import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
 import { CachedLocalStorage } from '@project/common/util/cached-local-storage';
 import useLastScrollableControlType from '@project/common/ui/hooks/use-last-scrollable-control-type';
@@ -764,6 +766,22 @@ export default function VideoPlayer({
         setSubtitleSettings(settings);
         setAnkiSettings(settings);
     }, [settings]);
+
+    const videoAppearanceStore = useMemo<VideoAppearanceStore>(
+        () => ({
+            load: async () => miscSettingsRef.current.videoAppearance,
+            // The app's settings show a change as soon as it is made, so the next change need not wait for storage
+            save: async (videoAppearance) => {
+                onSettingsChangedRef.current({ videoAppearance });
+            },
+        }),
+        []
+    );
+    const { controller: videoAppearanceController, appearance: videoAppearance } = useVideoAppearanceController({
+        video,
+        storedAppearance: miscSettings.videoAppearance,
+        store: videoAppearanceStore,
+    });
 
     useEffect(() => {
         setSubtitleAlignments(allSubtitleAlignments(subtitleSettings));
@@ -1855,6 +1873,17 @@ export default function VideoPlayer({
     }, [keyBinder, subtitleSettings, trackCount, onSettingsChanged, hasSubtitles]);
 
     useEffect(() => {
+        if (!videoAppearanceController) return;
+        return keyBinder.bindAdjustVideoAppearance(
+            (event, adjustment) => {
+                event.preventDefault();
+                videoAppearanceController.adjust(adjustment);
+            },
+            () => false
+        );
+    }, [keyBinder, videoAppearanceController]);
+
+    useEffect(() => {
         return keyBinder.bindOffsetToSubtitle(
             (event, offset) => {
                 event.preventDefault();
@@ -2886,7 +2915,9 @@ export default function VideoPlayer({
             {/* this audio replaces the video's own audio track when the browser can't decode it */}
             {convertedAudioInUse && <audio preload="auto" style={{ display: 'none' }} ref={externalAudioRefCallback} />}
             {/* Optional blur mask overlay; constrained to the video bounds within the player container */}
-            {blurOverlayVisible && <BlurOverlay anchorRef={containerRef} containerRef={videoRef} />}
+            {blurOverlayVisible && (
+                <BlurOverlay anchorRef={containerRef} containerRef={videoRef} videoAppearance={videoAppearance} />
+            )}
             {/* this video is for getting the seek preview below */}
             {miscSettings.thumbnailPreview && !remuxedVideoInUse && (
                 <video

@@ -20,6 +20,7 @@ import type {
     RequestPlaybackStateResponse,
 } from '@project/common';
 import { defaultSettings, SubtitleListPreference, TokenStatus } from '@project/common/settings';
+import { defaultVideoAppearance } from '@project/common/video-appearance';
 import type { DictionaryTrack } from '@project/common/settings';
 import Binding from '@project/extension/src/services/binding';
 import type { BindingOptions } from '@project/extension/src/services/binding';
@@ -54,6 +55,7 @@ const bindingOptions = (
     hasPageScript,
     videoSrcChangesIndicateNewVideo,
     pageBehavior,
+    videoAppearanceSource: { pageKey: 'netflix' },
 });
 
 vi.mock('@project/extension/src/services/localization-fetcher', () => ({
@@ -1402,6 +1404,36 @@ describe('Binding playback mode integration', () => {
         await flushPlaybackTiming();
         expect(renderedSubtitleTexts()).toEqual(['（汐莉）随分 昔の話です']);
         binding.unbind();
+    });
+
+    it('adjusts the video only while subtitles are loaded', async () => {
+        await storage.set({
+            streamingPages: {
+                ...defaultSettings.streamingPages,
+                netflix: {
+                    ...defaultSettings.streamingPages.netflix,
+                    appearance: { ...defaultVideoAppearance, zoom: 150 },
+                },
+            },
+        });
+        const video = createVideo();
+        const binding = new Binding(video, bindingOptions(false, false));
+
+        try {
+            binding.bind();
+            await flushPlaybackTiming();
+            expect(video.style.getPropertyValue('scale')).toBe('');
+
+            sendSubtitles(binding, [makeSubtitle()]);
+            await flushPlaybackTiming();
+            expect(video.style.getPropertyValue('scale')).toBe('1.5');
+
+            sendSubtitles(binding, []);
+            await flushPlaybackTiming();
+            expect(video.style.getPropertyValue('scale')).toBe('');
+        } finally {
+            binding.unbind();
+        }
     });
 
     it.each([0, 500, -500])('refreshes subtitles with their current offset %s and flattened tracks', async (offset) => {

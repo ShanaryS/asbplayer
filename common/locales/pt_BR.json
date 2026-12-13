@@ -160,6 +160,12 @@
         "toggleAsbplayerSubtitleTracks": "Alterne a faixa de legenda no asbplayer",
         "toggleAsbplayerBlurTrack": "Alternar o desfoque da faixa de legendas {{trackNumber}} no asbplayer",
         "unblurAsbplayerTrack": "Desfocar a faixa de legenda {{trackNumber}} no asbplayer",
+        "zoomInVideo": "Zoom video in",
+        "zoomOutVideo": "Zoom video out",
+        "panVideoLeft": "Pan video left",
+        "panVideoRight": "Pan video right",
+        "panVideoUp": "Pan video up",
+        "panVideoDown": "Pan video down",
         "toggleAutoPause": "Alternar pausa automática",
         "toggleCondensedPlayback": "Alternar reprodução condensada",
         "toggleFastForwardPlayback": "Alternar reprodução de avanço rápido",
@@ -768,7 +774,21 @@
         "webSocketInterface": "WebSocket interface",
         "yomitanHelperText": "As instruções para configurar a API do Yomitan estão <0>aqui<0>.",
         "seekableTracks": "Subtitle tracks affected by playback modes and keyboard shortcuts",
-        "autoCopyableTracks": "Subtitle tracks eligible for auto-copy"
+        "autoCopyableTracks": "Subtitle tracks eligible for auto-copy",
+        "video": {
+            "appearance": "Video appearance",
+            "appHelperText": "Applies to videos played in the app. Streaming sites are adjusted individually in the streaming video settings.",
+            "brightness": "Brightness",
+            "contrast": "Contrast",
+            "saturation": "Saturation",
+            "fit": "Scaling",
+            "fitContain": "Fit",
+            "fitCover": "Fill",
+            "fitFill": "Stretch",
+            "zoom": "Zoom",
+            "positionX": "Horizontal position",
+            "positionY": "Vertical position"
+        }
     },
     "statistics": {
         "title": "Statistics",

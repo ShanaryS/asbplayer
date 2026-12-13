@@ -31,6 +31,9 @@ import SwitchLabelWithHoverEffect from '@project/common/ui/components/SwitchLabe
 import PageIntegrationFields from '@project/common/ui/components/PageIntegrationFields';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import TableRowWithHoverEffect from '@project/common/ui/components/TableRowWithHoverEffect';
+import VideoAppearanceFields from '@project/common/ui/components/VideoAppearanceFields';
+import type { VideoAppearance } from '@project/common/video-appearance';
+import { storableVideoAppearance, storedVideoAppearance } from '@project/common/video-appearance';
 
 export interface GenericPagesSettingsFormProps {
     open: boolean;
@@ -161,6 +164,12 @@ const GenericPagesSettingsForm = ({
         updateEditingConfig({ ...editingConfig, [key]: value || undefined });
     };
 
+    // Unlike detection settings, the appearance applies to open pages right away
+    const handleAppearanceChange = (appearance: VideoAppearance) => {
+        if (!editingHost || !editingConfig) return;
+        onPageChanged(editingHost, { ...editingConfig, appearance: storableVideoAppearance(appearance) });
+    };
+
     if (editingHost && editingConfig) {
         const genericEnabled = editingConfig.parse !== 'off';
         return (
@@ -223,6 +232,10 @@ const GenericPagesSettingsForm = ({
                                     showSubtitleSyncFields={genericEnabled}
                                     showExtendedFields
                                     onChange={handleFieldChange}
+                                />
+                                <VideoAppearanceFields
+                                    appearance={storedVideoAppearance(editingConfig.appearance)}
+                                    onChange={handleAppearanceChange}
                                 />
                             </>
                         )}

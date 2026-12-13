@@ -1,3 +1,5 @@
+import { visibleElementRect } from '@project/common/video-appearance';
+
 interface Point {
     x: number;
     y: number;
@@ -56,7 +58,7 @@ export default class ControlsController {
     }
 
     *_samplePoints() {
-        const rect = this.video.getBoundingClientRect();
+        const rect = visibleElementRect(this.video);
         const stepX = rect.width / 12;
         const stepY = rect.height / 12;
         const maxX = rect.width + rect.x;

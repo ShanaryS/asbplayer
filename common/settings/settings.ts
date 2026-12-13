@@ -5,6 +5,7 @@ import { compareField, fieldsEqual } from '@project/common/util/field-comparison
 import type { FieldComparators } from '@project/common/util/field-comparison';
 import type { Recipe } from '@project/common/settings/settings-recipes';
 import type { DictionarySettings } from '@project/common/settings/settings-dictionary';
+import type { VideoAppearance } from '@project/common/video-appearance';
 
 export const activeProfileKey = 'activeSettingsProfile';
 export const profilesKey = 'settingsProfiles';
@@ -137,6 +138,8 @@ export interface MiscSettings {
     readonly pauseOnHoverMode: PauseOnHoverMode;
     readonly subtitleAboveThumbnail: boolean;
     readonly thumbnailPreview: boolean;
+    /** Applies to the app's video player. Streaming sites have their own, under streamingPages. */
+    readonly videoAppearance: VideoAppearance;
 }
 
 export type AutoPausePreferenceEdge = AutoPausePreference.atStart | AutoPausePreference.atEnd;
@@ -494,6 +497,12 @@ export interface KeyBindSet {
     readonly unblurAsbplayerTrack1: KeyBind;
     readonly unblurAsbplayerTrack2: KeyBind;
     readonly unblurAsbplayerTrack3: KeyBind;
+    readonly zoomInVideo: KeyBind;
+    readonly zoomOutVideo: KeyBind;
+    readonly panVideoLeft: KeyBind;
+    readonly panVideoRight: KeyBind;
+    readonly panVideoUp: KeyBind;
+    readonly panVideoDown: KeyBind;
     readonly seekBackward: KeyBind;
     readonly seekForward: KeyBind;
     readonly seekToPreviousSubtitle: KeyBind;
@@ -593,6 +602,8 @@ export type MutablePageConfig = Omit<PageConfig, 'hostRegex'>;
 export interface Page {
     overrides?: Partial<MutablePageConfig>;
     additionalHosts?: string[];
+    /** Absent while the video is drawn unchanged. Applies to videos that subtitles are loaded into. */
+    appearance?: VideoAppearance;
 }
 
 export interface YoutubePage extends Page {

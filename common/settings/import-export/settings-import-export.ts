@@ -28,6 +28,7 @@ import { ankiExportModes, SubtitleHtml } from '@project/common/model';
 import type { AsbplayerSettings } from '@project/common/settings/settings';
 import { defaultSettings, ensureConsistencyOnRead } from '@project/common/settings/settings-provider';
 import { asbTrace } from '@project/common/util/log';
+import { videoFits } from '@project/common/video-appearance';
 import { download, getCurrentTimeString } from '@project/common/util';
 
 // All schemas are strict, including nested ones. `validateSettings`
@@ -299,6 +300,12 @@ export const settingsSchema = z
             unblurAsbplayerTrack1: keyBindSchema,
             unblurAsbplayerTrack2: keyBindSchema,
             unblurAsbplayerTrack3: keyBindSchema,
+            zoomInVideo: keyBindSchema,
+            zoomOutVideo: keyBindSchema,
+            panVideoLeft: keyBindSchema,
+            panVideoRight: keyBindSchema,
+            panVideoUp: keyBindSchema,
+            panVideoDown: keyBindSchema,
             seekBackward: keyBindSchema,
             seekForward: keyBindSchema,
             seekToPreviousSubtitle: keyBindSchema,
@@ -404,6 +411,15 @@ export const settingsSchema = z
         dictionaryTracks: z.array(dictionaryTrackSchema),
         thumbnailPreview: z.boolean(),
         subtitleAboveThumbnail: z.boolean(),
+        videoAppearance: z.strictObject({
+            brightness: z.number(),
+            contrast: z.number(),
+            saturation: z.number(),
+            fit: z.enum(videoFits),
+            zoom: z.number(),
+            positionX: z.number(),
+            positionY: z.number(),
+        }),
     })
     // Any settings key may be absent in an imported file.
     .partial();

@@ -1,3 +1,5 @@
+import { visibleElementRect } from '@project/common/video-appearance';
+
 const dragImageWidth = 300;
 const dragImageHeight = 300;
 
@@ -35,7 +37,7 @@ export default class ImageElement {
     }
 
     _applyImageContainerStyles(image: HTMLImageElement, container: HTMLDivElement) {
-        const rect = this.video.getBoundingClientRect();
+        const rect = visibleElementRect(this.video);
         const containerWidth = Math.min(window.innerWidth, rect.width) * 0.9;
         const containerHeight = Math.min(window.innerHeight, rect.height) * 0.9;
         container.style.top = rect.top + window.scrollY + rect.height * 0.05 + 'px';

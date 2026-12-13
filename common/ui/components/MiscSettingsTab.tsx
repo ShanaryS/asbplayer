@@ -32,6 +32,8 @@ import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import SettingsSection from '@project/common/ui/components/SettingsSection';
+import VideoAppearanceFields from '@project/common/ui/components/VideoAppearanceFields';
+import { storedVideoAppearance } from '@project/common/video-appearance';
 import InfoIcon from '@mui/icons-material/Info';
 import NumericSettingInput from '@project/common/ui/components/NumericSettingInput';
 import LogViewerDialog from '@project/common/ui/components/LogViewerDialog';
@@ -104,6 +106,7 @@ const MiscSettingTab: React.FC<Props> = ({
         webSocketServerUrl,
         subtitleAboveThumbnail,
         thumbnailPreview,
+        videoAppearance,
     } = settings;
     const validRegex = useMemo(() => regexIsValid(subtitleRegexFilter), [subtitleRegexFilter]);
     const [webSocketConnectionSucceeded, setWebSocketConnectionSucceeded] = useState<boolean>();
@@ -309,6 +312,11 @@ const MiscSettingTab: React.FC<Props> = ({
                         </FormControl>
                     </>
                 )}
+                <VideoAppearanceFields
+                    appearance={storedVideoAppearance(videoAppearance)}
+                    helperText={t('settings.video.appHelperText')}
+                    onChange={(appearance) => void onSettingChanged('videoAppearance', appearance)}
+                />
                 <SettingsSection>{t('settings.subtitles')}</SettingsSection>
                 <SwitchLabelWithHoverEffect
                     control={

@@ -269,6 +269,21 @@ Keyboard shortcuts can be used to access most of asbplayer's features.
 | Adjust subtitle offset by -100ms                                         | Ctrl + Shift + → |
 | Reset subtitle offset                                                    | Ctrl + Shift + ↓ |
 
+### <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Video appearance</a> keyboard shortcuts {#video-appearance-keyboard-shortcuts}
+
+| Behavior        | Default shortcut |
+| --------------- | ---------------- |
+| Zoom video in   | V + =            |
+| Zoom video out  | V + -            |
+| Pan video left  | V + ←            |
+| Pan video right | V + →            |
+| Pan video up    | V + ↑            |
+| Pan video down  | V + ↓            |
+
+These shortcuts change the app's [video appearance](#video-appearance). On a streaming site, they change that site's [video appearance](#streaming-video-appearance) once subtitles are loaded into the video. Each press changes the zoom by 10% or the position by 5%. Panning brings more of that side of the picture into view.
+
+On a touch screen, pinch the video to zoom it and drag it with three fingers to pan it. The picture follows your fingers, and the change is saved when you lift them.
+
 ### <a href={new URL('?view=settings#annotation', project.urls.app).href}>Annotation</a> keyboard shortcuts {#annotation-keyboard-shortcuts}
 
 | Behavior                          | Default shortcut |
@@ -932,6 +947,17 @@ Specifies which target languages to use for YouTube's machine translation. When 
 
 Allows configuring sites that do not have a built-in integration by host (for example, `example.com` or `localhost:8080`). For each host, you can enable generic or aggressive subtitle detection, configure subtitle sync filters (path/hash regexes and auto-loading), and control video detection options such as shadow root search, blank `src` videos, treating `src` changes as a new video, and preferred or ignored video CSS selectors. Sites with a built-in integration always take precedence and are configured in their own entry outside of this section.
 
+### Video appearance {#streaming-video-appearance}
+
+Each page, including each host under [All Other Sites](#all-other-sites), can adjust how its video is drawn. The adjustments apply only to videos that subtitles are loaded into, so other videos on the site stay unchanged. Changes, including those from the [video appearance keyboard shortcuts and touch gestures](#video-appearance-keyboard-shortcuts), apply to open pages right away.
+
+- **Brightness**, **Contrast** and **Saturation** adjust the picture, applied in that order.
+- **Scaling** chooses how the picture fits the video player: **Fit** shows the whole picture with black bars, **Fill** crops the picture to fill the player, and **Stretch** distorts the picture to the player's shape.
+- **Zoom** magnifies the picture within the player.
+- **Horizontal position** and **Vertical position** choose which part of the picture stays in view when it is cropped or zoomed. When the whole picture fits, they move it within the player instead.
+
+Screenshots taken from streaming video capture the page as displayed, so they include these adjustments.
+
 ## <a href={new URL('?view=settings#misc-settings', project.urls.app).href}>Misc</a> {#misc}
 
 ### Import/export settings {#import-export-settings}
@@ -963,6 +989,10 @@ Controls how timestamps are displayed in the subtitle list.
 - **Hidden**: Not shown.
 - **Start**: Shows subtitle's start timestamp only.
 - **Start and end**: Shows both start and end timestamps of the subtitle.
+
+### Video appearance {#video-appearance}
+
+Adjusts how videos played in the app are drawn, using the same options as the [streaming video appearance](#streaming-video-appearance). Images mined from the app use the original video frames, so they do not include these adjustments.
 
 ### Remember subtitle offset {#remember-subtitle-offset}
 

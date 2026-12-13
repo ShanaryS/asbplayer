@@ -160,6 +160,12 @@
         "toggleAsbplayerSubtitleTracks": "asbplayer에서 자막 트랙 켜기/끄기",
         "toggleAsbplayerBlurTrack": "asbplayer에서 자막 트랙 {{trackNumber}}의 블러 효과 켜기",
         "unblurAsbplayerTrack": "asbplayer에서 자막 트랙 {{trackNumber}}의 블러 효과 끄기",
+        "zoomInVideo": "Zoom video in",
+        "zoomOutVideo": "Zoom video out",
+        "panVideoLeft": "Pan video left",
+        "panVideoRight": "Pan video right",
+        "panVideoUp": "Pan video up",
+        "panVideoDown": "Pan video down",
         "toggleAutoPause": "자동 일시정지 켜기/끄기",
         "toggleCondensedPlayback": "압축 재생 전환",
         "toggleFastForwardPlayback": "빠른 재생 켜기/끄기",
@@ -768,7 +774,21 @@
         "webSocketInterface": "WebSocket interface",
         "yomitanHelperText": "Instructions to setup Yomitan API are <0>here<0>.",
         "seekableTracks": "Subtitle tracks eligible for keyboard shortcut seeking and play mode behavior",
-        "autoCopyableTracks": "Subtitle tracks eligible for auto-copy"
+        "autoCopyableTracks": "Subtitle tracks eligible for auto-copy",
+        "video": {
+            "appearance": "Video appearance",
+            "appHelperText": "Applies to videos played in the app. Streaming sites are adjusted individually in the streaming video settings.",
+            "brightness": "Brightness",
+            "contrast": "Contrast",
+            "saturation": "Saturation",
+            "fit": "Scaling",
+            "fitContain": "Fit",
+            "fitCover": "Fill",
+            "fitFill": "Stretch",
+            "zoom": "Zoom",
+            "positionX": "Horizontal position",
+            "positionY": "Vertical position"
+        }
     },
     "statistics": {
         "title": "Statistics",

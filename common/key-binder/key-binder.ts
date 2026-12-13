@@ -4,8 +4,34 @@ import type { KeyBindSet, SeekableTracks, TokenJumpTarget } from '@project/commo
 import { TokenState, TokenStatus } from '@project/common/settings';
 import { isTrackSeekable } from '@project/common/util/bitset';
 import { adjacentSubtitle } from '@project/common/util';
+import type { VideoAppearanceAdjustment } from '@project/common/video-appearance';
 
 export type RecipeShortcut = 'cycleForward' | 'cycleBackward' | number;
+
+type ShortcutHandler = (event: KeyboardEvent) => void;
+
+// hotkeys forgets which keys are held whenever it is given a shortcut. Settings updates bind every shortcut again, so
+// a held key such as the V of V+= would stop counting after the first press. Each shortcut is therefore given to
+// hotkeys once, and calls the handlers bound to it at the time.
+const shortcutHandlers = new Map<string, Set<ShortcutHandler>>();
+
+const registerShortcut = (shortcut: string, capture: boolean) => {
+    const handlers = new Set<ShortcutHandler>();
+    hotkeys(shortcut, { capture, keydown: true, keyup: true }, (event) => {
+        // Handlers bound while this event is handled wait for the next one
+        for (const handler of [...handlers]) handler(event);
+    });
+    shortcutHandlers.set(shortcut, handlers);
+    return handlers;
+};
+
+const bindShortcut = (shortcut: string, capture: boolean, handler: ShortcutHandler) => {
+    const handlers = shortcutHandlers.get(shortcut) ?? registerShortcut(shortcut, capture);
+    handlers.add(handler);
+    return () => {
+        handlers.delete(handler);
+    };
+};
 
 export interface KeyBinder {
     bindRecipes(
@@ -107,6 +133,11 @@ export interface KeyBinder {
     ): () => void;
     bindUnblurTrack(
         onUnblurTrack: (event: KeyboardEvent, track: number) => void,
+        disabledGetter: () => boolean,
+        capture?: boolean
+    ): () => void;
+    bindAdjustVideoAppearance(
+        onAdjustVideoAppearance: (event: KeyboardEvent, adjustment: VideoAppearanceAdjustment) => void,
         disabledGetter: () => boolean,
         capture?: boolean
     ): () => void;
@@ -891,6 +922,36 @@ export class DefaultKeyBinder implements KeyBinder {
         };
     }
 
+    bindAdjustVideoAppearance(
+        onAdjustVideoAppearance: (event: KeyboardEvent, adjustment: VideoAppearanceAdjustment) => void,
+        disabledGetter: () => boolean,
+        capture = false
+    ) {
+        const shortcuts: { [A in VideoAppearanceAdjustment]: string } = {
+            zoomIn: this.keyBindSet.zoomInVideo.keys,
+            zoomOut: this.keyBindSet.zoomOutVideo.keys,
+            panLeft: this.keyBindSet.panVideoLeft.keys,
+            panRight: this.keyBindSet.panVideoRight.keys,
+            panUp: this.keyBindSet.panVideoUp.keys,
+            panDown: this.keyBindSet.panVideoDown.keys,
+        };
+        const unbinds = (Object.entries(shortcuts) as [VideoAppearanceAdjustment, string][])
+            .filter(([, shortcut]) => shortcut)
+            .map(([adjustment, shortcut]) =>
+                this._bind(shortcut, capture, (event) => {
+                    if (disabledGetter()) {
+                        return false;
+                    }
+
+                    onAdjustVideoAppearance(event, adjustment);
+                    return true;
+                })
+            );
+        return () => {
+            for (const unbind of unbinds) unbind();
+        };
+    }
+
     bindPlay(onPlay: (event: KeyboardEvent) => void, disabledGetter: () => boolean, capture = false) {
         const shortcut = this.keyBindSet.togglePlay.keys;
 
@@ -1248,7 +1309,6 @@ export class DefaultKeyBinder implements KeyBinder {
             }
         };
 
-        hotkeys(shortcut, { capture, keydown: true, keyup: true }, wrappedHandler);
-        return () => hotkeys.unbind(shortcut, wrappedHandler);
+        return bindShortcut(shortcut, capture, wrappedHandler);
     }
 }

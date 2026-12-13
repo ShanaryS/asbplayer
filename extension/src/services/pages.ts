@@ -9,6 +9,7 @@ import type { MutablePageConfig, SettingsFormPageConfig, PageSettings } from '@p
 import type { GenericPageConfig } from '@project/common/global-state';
 import { ExtensionGlobalStateProvider } from '@project/extension/src/services/extension-global-state-provider';
 import { genericPageConfigForHost } from '@project/common/global-state/generic-pages';
+import type { VideoAppearanceSource } from '@project/extension/src/services/page-video-appearance-store';
 
 interface PageConfigFile {
     pages: PageConfig[];
@@ -275,6 +276,13 @@ export class PageDelegate {
             (!this.config.autoSync.videoSrc ||
                 safeRegExpTest(this.config.autoSync.videoSrc, element.src, 'autoSync.videoSrc'))
         );
+    }
+
+    /** Built-in integrations configure their appearance in settings, and other sites under All Other Sites by host. */
+    get videoAppearanceSource(): VideoAppearanceSource {
+        return this.config.key === undefined
+            ? { host: this.url.host }
+            : { pageKey: this.config.key as keyof PageSettings };
     }
 
     isVideoPage() {

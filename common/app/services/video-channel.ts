@@ -870,6 +870,7 @@ export default class VideoChannel {
             lastSelectedAnkiExportMode,
             thumbnailPreview,
             subtitleAboveThumbnail,
+            videoAppearance,
         } = settings;
         const message: MiscSettingsToVideoMessage = {
             command: 'miscSettings',
@@ -926,6 +927,7 @@ export default class VideoChannel {
                 lastSelectedAnkiExportMode,
                 thumbnailPreview,
                 subtitleAboveThumbnail,
+                videoAppearance,
             },
         };
         this.protocol.postMessage(message);

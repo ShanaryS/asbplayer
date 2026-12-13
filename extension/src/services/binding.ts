@@ -152,6 +152,11 @@ import type { PageBindingBehavior } from '@project/extension/src/services/bindin
 import { mediaSourceIdentity } from '@project/extension/src/pages/util';
 import { isFirefoxBuild } from '@project/extension/src/services/build-flags';
 import { send, request } from '@project/extension/src/services/messaging';
+import { VideoAppearanceController } from '@project/common/video-appearance/video-appearance-controller';
+import { PageVideoAppearanceStore } from '@project/extension/src/services/page-video-appearance-store';
+import type { VideoAppearanceSource } from '@project/extension/src/services/page-video-appearance-store';
+import { ExtensionGlobalStateProvider } from '@project/extension/src/services/extension-global-state-provider';
+import { visibleElementRect } from '@project/common/video-appearance';
 
 enum RecordingState {
     requested,
@@ -181,6 +186,7 @@ export interface BindingOptions {
     readonly frameId?: string;
     readonly videoSrcChangesIndicateNewVideo: boolean;
     readonly pageBehavior?: PageBindingBehavior;
+    readonly videoAppearanceSource: VideoAppearanceSource;
 }
 
 const subtitleParsingSettingsKeys = [
@@ -242,6 +248,9 @@ export default class Binding {
     readonly notificationController: NotificationController;
     readonly mobileVideoOverlayController: MobileVideoOverlayController;
     readonly mobileGestureController: MobileGestureController;
+    readonly videoAppearanceController: VideoAppearanceController;
+    private readonly _videoAppearanceStore: PageVideoAppearanceStore;
+    private _stopObservingVideoAppearance?: () => void;
     readonly keyBindings: KeyBindings;
     readonly dictionary: DictionaryProvider;
     readonly settings: SettingsProvider;
@@ -315,6 +324,22 @@ export default class Binding {
         };
         this.mobileGestureController = new MobileGestureController(this);
         this.bulkExportController = new BulkExportController(this);
+        this._videoAppearanceStore = new PageVideoAppearanceStore(options.videoAppearanceSource, {
+            globalState: new ExtensionGlobalStateProvider(),
+            settings: this.settings,
+            onSettingsSaved: () => {
+                const command: VideoToExtensionCommand<SettingsUpdatedMessage> = {
+                    sender: 'asbplayer-video',
+                    message: { command: 'settings-updated' },
+                    src: this._registeredVideoSrc,
+                };
+                send(command);
+            },
+        });
+        this.videoAppearanceController = new VideoAppearanceController(video as HTMLVideoElement, {
+            store: this._videoAppearanceStore,
+            onAppearanceChange: () => {},
+        });
         this._disablePauseOnHover = false;
         this.hoveredToken = new HoveredToken();
         this.recordMedia = true;
@@ -431,6 +456,14 @@ export default class Binding {
             ...options,
             sources: this.subtitleStream.sourceStates(),
         });
+        this._updateVideoAdjustments();
+    }
+
+    // Videos are drawn as their page draws them until subtitles are loaded, so that asbplayer adjusts only the videos
+    // it is used with
+    private _updateVideoAdjustments() {
+        const subtitlesLoaded = this.subtitleController.subtitles.length > 0;
+        this.videoAppearanceController.setEnabled(subtitlesLoaded);
     }
 
     adjustPlaybackRate(delta: number): void {
@@ -487,7 +520,7 @@ export default class Binding {
     }
 
     private get _imageCaptureParams(): ImageCaptureParams {
-        const rect = this.video.getBoundingClientRect();
+        const rect = visibleElementRect(this.video);
 
         return {
             maxWidth: this.maxImageWidth,
@@ -790,6 +823,10 @@ export default class Binding {
         asbTrace('playback/binding', 'Starting media-owner bind');
         this._notifyReady();
         this._subscribe();
+        this.videoAppearanceController.bind();
+        this._stopObservingVideoAppearance = this._videoAppearanceStore.observe((stored) =>
+            this.videoAppearanceController.storedChanged(stored)
+        );
         void this._refreshSettings()
             .then(() => {
                 void this.videoDataSyncController
@@ -1507,6 +1544,7 @@ export default class Binding {
         }
 
         this.subtitleController.refresh();
+        this._videoAppearanceStore.settingsChanged(currentSettings);
 
         this.videoDataSyncController.updateSettings(currentSettings);
         this.ankiUiController.updateSettings(
@@ -1622,6 +1660,9 @@ export default class Binding {
         this.mobileGestureController.unbind();
         this.notificationController.unbind();
         this.bulkExportController.unbind();
+        this._stopObservingVideoAppearance?.();
+        this._stopObservingVideoAppearance = undefined;
+        this.videoAppearanceController.unbind();
         this.subscribed = false;
 
         this._notifyVideoDisappeared(this._registeredVideoSrc);
@@ -1921,7 +1962,7 @@ export default class Binding {
     }
 
     async cropAndResize(tabImageDataUrl: string): Promise<string> {
-        const rect = this.video.getBoundingClientRect();
+        const rect = visibleElementRect(this.video);
         const maxWidth = this.maxImageWidth;
         const maxHeight = this.maxImageHeight;
         // Thumbnail for identifying the video, not a card image, so bars are left as-is
@@ -2286,6 +2327,7 @@ export default class Binding {
         this._subtitlesRevision++;
         this.playbackEngine.playbackPositionKeysChanged([], { isNewSource: true });
         this.playbackEngine.subtitlesChanged([], { sources: [] });
+        this._updateVideoAdjustments();
         this.playbackEngine.unbind();
         this.ankiUiSavedState = undefined;
         this._synced = false;

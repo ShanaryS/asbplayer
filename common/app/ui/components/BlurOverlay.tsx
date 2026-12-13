@@ -3,6 +3,7 @@ import { makeStyles } from '@mui/styles';
 import type { Theme } from '@mui/material/styles';
 import { isMobile } from 'react-device-detect';
 import { useOverlayBounds } from '@project/common/app/ui/hooks/use-overlay-bounds';
+import type { VideoAppearance } from '@project/common/video-appearance';
 
 // Resizable, draggable blur mask that stays within its container and auto-hides its handles when idle
 
@@ -61,9 +62,10 @@ const resizeHandles: { dir: ResizeDir; style: React.CSSProperties }[] = [
 interface BlurOverlayProps {
     anchorRef: React.RefObject<HTMLElement | null | undefined>;
     containerRef: React.RefObject<HTMLElement | null | undefined>;
+    videoAppearance: VideoAppearance;
 }
 
-export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProps) {
+export default function BlurOverlay({ anchorRef, containerRef, videoAppearance }: BlurOverlayProps) {
     const classes = useStyles();
     const overlayRef = useRef<HTMLDivElement | null>(null);
 
@@ -90,6 +92,7 @@ export default function BlurOverlay({ anchorRef, containerRef }: BlurOverlayProp
         setSize,
         minWidth: MIN_WIDTH,
         minHeight: MIN_HEIGHT,
+        videoAppearance,
     });
 
     // Show handles immediately, then hide them if idle for 2 seconds

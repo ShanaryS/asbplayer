@@ -40,6 +40,12 @@ export const useSwipe = ({
         }
 
         const onTouchStart = (e: TouchEvent) => {
+            // Several fingers make another gesture, such as panning the video
+            if (e.touches.length > 1) {
+                startRef.current = undefined;
+                return;
+            }
+
             const x = e.changedTouches[0].clientX;
             const y = e.changedTouches[0].clientY;
 

@@ -16,6 +16,8 @@ import ListField from '@project/common/ui/components/ListField';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import PageIntegrationFields from '@project/common/ui/components/PageIntegrationFields';
 import SettingDifferenceDot from '@project/common/ui/components/SettingDifference';
+import VideoAppearanceFields from '@project/common/ui/components/VideoAppearanceFields';
+import { storableVideoAppearance, storedVideoAppearance } from '@project/common/video-appearance';
 
 const maxAdditionalHostsLength = 50;
 const youtubeTargetLanguageLimit = 3;
@@ -245,6 +247,14 @@ const DefaultPageSettingsForm = ({
                             showExtendedFields={extensionSupportsExtendedPageSettings}
                             onChange={handleOverrideFieldChanged}
                         />
+                        {extensionSupportsExtendedPageSettings && (
+                            <VideoAppearanceFields
+                                appearance={storedVideoAppearance(page.appearance)}
+                                onChange={(appearance) =>
+                                    onPageChanged(pageKey, { ...page, appearance: storableVideoAppearance(appearance) })
+                                }
+                            />
+                        )}
                         {/* {!isFirefoxBuild && browser.declarativeNetRequest && (
                             <Tooltip
                                 disabled={!doNotAllowDisableCsp}

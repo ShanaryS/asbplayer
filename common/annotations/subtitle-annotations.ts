@@ -26,6 +26,7 @@ import type {
     TokenStatus,
 } from '@project/common/settings';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
+import type { AiClient } from '@project/common/ai';
 import type { SubtitleCollectionOptions } from '@project/common/subtitle-collection';
 import { SubtitleCollection } from '@project/common/subtitle-collection';
 import { BuildAnnotations } from '@project/common/annotations/build-annotations';
@@ -129,6 +130,7 @@ export class SubtitleAnnotations {
             updatedSubtitles: readonly IndexedSubtitleModel[],
             dt: readonly DictionaryTrack[]
         ) => void,
+        ai: AiClient,
         getMediaTimeMs?: () => number,
         fetcher?: Fetcher
     ) {
@@ -142,6 +144,7 @@ export class SubtitleAnnotations {
             subtitleAnnotationsUpdated,
             getMediaTimeMs,
             fetcher,
+            ai,
         });
     }
 

@@ -187,6 +187,8 @@ export function tokenAnnotationStyleValues(config: TokenAnnotationConfig | undef
 
 export interface TokenAnnotationConfigs {
     colorizeEnabled: boolean;
+    /** Whether the browser's AI model replaces each displayed gloss with a short gloss of the sense that fits the line. */
+    aiGlossEnabled: boolean;
     video: TokenAnnotationConfig;
     subtitlePlayer: TokenAnnotationConfig;
     onStatuses: TokenAnnotationTriggerOptions[];
@@ -429,6 +431,7 @@ function areTokenAnnotationConfigRenderOnly(a: TokenAnnotationConfig, b: TokenAn
 
 const tokenAnnotationConfigsComparators: FieldComparators<TokenAnnotationConfigs> = {
     colorizeEnabled: (a, b) => a === b,
+    aiGlossEnabled: (a, b) => a === b,
     video: (a, b) => areTokenAnnotationConfigEqual(a, b),
     subtitlePlayer: (a, b) => areTokenAnnotationConfigEqual(a, b),
     onStatuses: (a, b) => arrayEquals(a, b, areTokenAnnotationTriggerOptionsEqual),
@@ -468,6 +471,7 @@ function areTokenAnnotationTriggerOptionsRenderOnly(
 
 const tokenAnnotationConfigsRenderOnlyComparators: FieldComparators<TokenAnnotationConfigs> = {
     colorizeEnabled: () => true,
+    aiGlossEnabled: () => false,
     video: (a, b) => areTokenAnnotationConfigRenderOnly(a, b),
     subtitlePlayer: (a, b) => areTokenAnnotationConfigRenderOnly(a, b),
     onStatuses: (a, b) => arrayEquals(a, b, areTokenAnnotationTriggerOptionsRenderOnly),
@@ -742,6 +746,7 @@ export function areDictionaryTracksRenderOnly(
 function makeDefaultDictionaryTokenAnnotationConfigs(): DictionaryTrack['dictionaryTokenAnnotationConfig'] {
     return {
         colorizeEnabled: false,
+        aiGlossEnabled: false,
         video: {
             color: { onHoverEnabled: false, hoverPerToken: false, size: 1 },
             reading: { onHoverEnabled: false, hoverPerToken: false, size: 0.5 },

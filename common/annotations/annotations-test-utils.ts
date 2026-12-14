@@ -1,3 +1,4 @@
+import { LocalAiClient } from '@project/common/ai';
 import type { Fetcher, IndexedSubtitleModel, Token } from '@project/common';
 import { vi } from 'vitest';
 import { DictionaryProvider } from '@project/common/dictionary-db';
@@ -168,6 +169,7 @@ export const makeSubtitleAnnotations = (settings = makeSettings(), fetcher?: Fet
         { showingCheckRadiusMs: 150 },
         'media-id',
         subtitleAnnotationsUpdated,
+        new LocalAiClient(),
         undefined,
         fetcher
     );

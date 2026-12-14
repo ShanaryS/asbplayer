@@ -51,6 +51,10 @@ import { TrackState } from '@project/common/annotations/track-state';
 import { resolveTokenStatus } from '@project/common/annotations/token-collection';
 import { AnkiAnnotations } from '@project/common/annotations/anki-annotations';
 import { WaniKaniAnnotations } from '@project/common/annotations/wanikani-annotations';
+import type { AiClient } from '@project/common/ai';
+import { ContextualGlosses } from '@project/common/ai/features/contextual-glosses';
+import type { GlossLine } from '@project/common/ai/features/contextual-glosses';
+import { subtitleContext } from '@project/common/ai/features/subtitle-context';
 
 const TOKEN_CACHE_BUILD_AHEAD_INIT = 10;
 const TOKEN_CACHE_BUILD_AHEAD = 100;
@@ -63,6 +67,7 @@ const DICTIONARY_RETRY_DELAY = 2000; // Short so saves recover quickly, long eno
 const PREFETCH_BATCH_SIZE = 10; // Bounds how long a newly needed line waits behind a running prefetch (10 was measured to be optimal)
 const ANNOTATIONS_UPDATE_BATCH_SIZE = 100;
 const ANNOTATIONS_UPDATE_BATCH_DELAY = 1000;
+const GLOSS_CONTEXT_LINE_COUNT = 2; // Lines before and after on the same track
 
 export interface InternalSubtitleModel extends TokenizedSubtitleModel {
     text: string;
@@ -80,6 +85,7 @@ export interface BuildAnnotationsOptions {
     ) => void;
     getMediaTimeMs?: () => number;
     fetcher?: Fetcher;
+    ai: AiClient;
 }
 
 function untokenize(s: InternalSubtitleModel) {
@@ -132,9 +138,15 @@ export class BuildAnnotations {
     private showingSubtitles?: IndexedSubtitleModel[];
     private showingNeedsRefreshCount = 0;
     private glossUpdateCounts = { resolved: 0, missing: 0, pending: 0, deferred: 0 };
+    private readonly contextualGlosses: ContextualGlosses;
 
     constructor(options: BuildAnnotationsOptions) {
         this.options = options;
+        this.contextualGlosses = new ContextualGlosses(options.ai.text('gloss'), {
+            senses: (track, token) => this.trackStates[track]?.yt?.senses(token) ?? Promise.resolve([]),
+            mediaTimeMs: () => options.getMediaTimeMs?.(),
+            onLineRefined: (track, text) => this.publishRefinedGlosses(track, text),
+        });
         this.dictionaryStatistics = new DictionaryStatistics(
             options.settingsProvider,
             options.dictionaryProvider,
@@ -211,6 +223,7 @@ export class BuildAnnotations {
         }
 
         this.reset();
+        this.contextualGlosses.clearPending();
         this.refreshCache.clear();
         this.deferredRefreshCache.clear();
         this.erroredCache.clear();
@@ -442,6 +455,46 @@ export class BuildAnnotations {
         } catch (error) {
             asbError('annotations/publication', 'Failed to publish annotation updates:', error);
         }
+    }
+
+    /**
+     * Applies glosses already refined for the line's context, where the line's track has AI glosses on. Refinement of
+     * new lines continues in the background.
+     */
+    private withContextualGlosses(
+        index: number,
+        model: { reconstructedText: string; tokenization: Tokenization }
+    ): { reconstructedText: string; tokenization: Tokenization } {
+        const { dt } = this.trackStates[this.subtitles[index].track];
+        if (!dt.dictionaryTokenAnnotationConfig.aiGlossEnabled) return model;
+        const tokenization = this.contextualGlosses.refine(
+            this.glossLine(index, model.reconstructedText, model.tokenization)
+        );
+        return tokenization ? { ...model, tokenization } : model;
+    }
+
+    private publishRefinedGlosses(track: number, text: string): void {
+        const updatedSubtitles: InternalSubtitleModel[] = [];
+        for (const subtitle of this.subtitles) {
+            if (subtitle.track !== track || subtitle.text !== text || !subtitle.tokenization) continue;
+            const tokenization = this.contextualGlosses.refine(
+                this.glossLine(subtitle.index, subtitle.text, subtitle.tokenization)
+            );
+            if (!tokenization) continue;
+            subtitle.tokenization = tokenization;
+            updatedSubtitles.push(subtitle);
+        }
+        if (updatedSubtitles.length) this.queuePublication(updatedSubtitles);
+    }
+
+    private glossLine(index: number, text: string, tokenization: Tokenization): GlossLine {
+        const { track, start } = this.subtitles[index];
+        const { previousLines, nextLines, referenceLines } = subtitleContext(
+            this.subtitles,
+            index,
+            GLOSS_CONTEXT_LINE_COUNT
+        );
+        return { track, text, tokenization, startMs: start, previousLines, nextLines, referenceLines };
     }
 
     tokensWereModified(modifiedTokens: string[]): void {
@@ -872,7 +925,7 @@ export class BuildAnnotations {
                             try {
                                 this.annotationsBuildingCurrentIndexes.add(index);
                                 const existingTokenization = this.subtitles[index].tokenization;
-                                const tokenizationModel = !existingTokenization
+                                const builtModel = !existingTokenization
                                     ? await this.tokenizationModel(text, index, ts)
                                     : await this.tokenizationModelMergedWithExistingOne(
                                           text,
@@ -881,6 +934,7 @@ export class BuildAnnotations {
                                           ts
                                       );
                                 if (this.shouldCancelBuild) return;
+                                const tokenizationModel = builtModel && this.withContextualGlosses(index, builtModel);
                                 if (
                                     areTokenizationsEqual(tokenizationModel?.tokenization, existingTokenization) &&
                                     !this.statisticsBatchRequested

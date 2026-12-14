@@ -1,3 +1,4 @@
+import { LocalAiClient } from '@project/common/ai';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClipboardWriteBackgroundMessage, Command } from '@project/common';
 import { ASB_TOKEN_SELECTED_CLASS } from '@project/common/annotations';
@@ -47,7 +48,8 @@ describe('SubtitleController appearance rendering', () => {
                 activeProfile: async () => undefined,
                 getAll: async () => defaultSettings,
                 getSingle: async (key: keyof typeof defaultSettings) => defaultSettings[key],
-            } as unknown as SettingsProvider
+            } as unknown as SettingsProvider,
+            new LocalAiClient()
         );
         controllers.push(controller);
         return controller;

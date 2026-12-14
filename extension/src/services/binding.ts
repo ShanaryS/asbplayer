@@ -142,6 +142,8 @@ import { bufferToBase64 } from '@project/common/util/base64';
 import { pgsParserWorkerFactory } from '@project/extension/src/services/pgs-parser-worker-factory';
 import { DictionaryProvider } from '@project/common/dictionary-db/dictionary-provider';
 import { ExtensionDictionaryStorage } from '@project/extension/src/services/extension-dictionary-storage';
+import { createExtensionAiClient } from '@project/extension/src/services/extension-ai-client';
+import type { AiClient } from '@project/common/ai';
 import { HoveredToken } from '@project/common/annotations/dom-hovered-token';
 import { v4 as uuidv4 } from 'uuid';
 import { debounced } from '@project/extension/src/services/debounced';
@@ -262,6 +264,7 @@ export default class Binding {
     readonly keyBindings: KeyBindings;
     readonly dictionary: DictionaryProvider;
     readonly settings: SettingsProvider;
+    readonly ai: AiClient;
     private readonly _audioRecorder = new AudioRecorder();
     readonly bulkExportController: BulkExportController;
 
@@ -316,7 +319,8 @@ export default class Binding {
         this._pageBehavior = options.pageBehavior ?? new DefaultPageBindingBehavior();
         this.dictionary = new DictionaryProvider(new ExtensionDictionaryStorage());
         this.settings = new SettingsProvider(new ExtensionSettingsStorage());
-        this.subtitleController = new SubtitleController(this, this.dictionary, this.settings);
+        this.ai = createExtensionAiClient();
+        this.subtitleController = new SubtitleController(this, this.dictionary, this.settings, this.ai);
         this.playbackEngine = this._createPlaybackEngine();
         this.videoDataSyncController = new VideoDataSyncController(this, this.settings);
         this.controlsController = new ControlsController(video);

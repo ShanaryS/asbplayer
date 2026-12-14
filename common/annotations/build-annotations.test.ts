@@ -15,6 +15,7 @@ const unusedCachePipelines: DictionaryCachePipelines = {
 };
 import { makeAnkiCardRecord, makeTokenRecord, privateDb } from '@project/common/dictionary-db/dictionary-db-test-utils';
 import { BuildAnnotations } from '@project/common/annotations/build-annotations';
+import { LocalAiClient } from '@project/common/ai';
 import type { BuildAnnotationsOptions, InternalSubtitleModel } from '@project/common/annotations/build-annotations';
 import {
     makeDictionaryTrack,
@@ -100,7 +101,7 @@ const deferred = <T>() => {
 const makeBuild = (
     dictionaryTracks = makeDictionaryTracks(),
     fetcher = makeFetcher(),
-    playback: Partial<Pick<BuildAnnotationsOptions, 'subtitlesAt' | 'getMediaTimeMs'>> = {}
+    overrides: Partial<Pick<BuildAnnotationsOptions, 'subtitlesAt' | 'getMediaTimeMs' | 'ai'>> = {}
 ) => {
     const storage = makeStorage();
     const provider = new DictionaryProvider(storage as any);
@@ -115,9 +116,10 @@ const makeBuild = (
         settingsProvider,
         mediaId: 'media-id',
         subtitlesAt: () => ({ showing: [] }),
+        ai: new LocalAiClient(),
         subtitleAnnotationsUpdated: updated,
         fetcher,
-        ...playback,
+        ...overrides,
     });
 
     return { build, settings, settingsStorage, storage, subtitles, updated };
@@ -988,6 +990,118 @@ describe('BuildAnnotations public boundary', () => {
         expect(subtitles[0].tokenization?.tokens[0]).toEqual(expect.objectContaining({ gloss: 'meaning' }));
     });
 
+    describe('AI glosses', () => {
+        const glossTrack = (aiGlossEnabled: boolean) => {
+            const track = makeDictionaryTrack({ dictionaryColorizeSubtitles: true });
+            track.dictionaryTokenAnnotationConfig.onStatuses[TokenStatus.UNCOLLECTED].gloss = true;
+            track.dictionaryTokenAnnotationConfig.aiGlossEnabled = aiGlossEnabled;
+            return track;
+        };
+        const source = {
+            originalText: 'word',
+            transformedText: 'word',
+            deinflectedText: 'word',
+            matchType: 'exact' as const,
+            matchSource: 'term' as const,
+            isPrimary: true,
+        };
+        const definition = (entries: string[]) => ({
+            index: 0,
+            headwordIndices: [0],
+            dictionary: 'dictionary',
+            dictionaryIndex: 0,
+            dictionaryAlias: 'dictionary',
+            id: 0,
+            score: 0,
+            frequencyOrder: 0,
+            sequences: [],
+            isPrimary: true,
+            tags: [],
+            entries,
+        });
+        const entry = {
+            headwords: [{ index: 0, headwordIndex: 0, term: 'word', reading: 'word', sources: [source] }],
+            frequencies: [],
+            pronunciations: [],
+            definitions: [definition(['first sense']), definition(['second sense'])],
+        };
+        const glossFetcher = (): Fetcher => ({
+            fetch: vi.fn(async (url: string, request: { term?: string | string[] }) => {
+                if (url.endsWith('/yomitanVersion')) return { version: '26.4.6' };
+                if (url.endsWith('/tokenize')) {
+                    return [
+                        {
+                            id: 'id',
+                            source: 's',
+                            dictionary: 'd',
+                            index: 0,
+                            content: [[{ text: 'word', reading: '' }]],
+                        },
+                    ];
+                }
+                if (url.endsWith('/termEntries')) {
+                    const dictionaryEntries = [entry];
+                    if (Array.isArray(request.term)) return [{ index: 0, originalTextLength: 4, dictionaryEntries }];
+                    return { dictionaryEntries };
+                }
+                throw new Error(`unexpected request: ${url}`);
+            }),
+        });
+
+        /** Builds a line with a glossed word and a reference line, and lets AI glosses have their chance to run. */
+        const buildGlossedLine = async (aiGlossEnabled: boolean) => {
+            const ai = new LocalAiClient();
+            vi.spyOn(ai.text('gloss'), 'availability').mockResolvedValue({ state: 'available' });
+            const generate = vi
+                .spyOn(ai.text('gloss'), 'generate')
+                .mockResolvedValue(JSON.stringify({ glosses: [{ word: 1, sense: 2, gloss: 'second' }] }));
+            const { build, subtitles, updated } = makeBuild(
+                makeDictionaryTracks(glossTrack(aiGlossEnabled)),
+                glossFetcher(),
+                { ai }
+            );
+            subtitles.push(
+                makeSubtitle({ text: 'word' }),
+                makeSubtitle({ text: 'reference', originalText: 'reference', track: 1, index: 1 })
+            );
+            build.setSubtitles(subtitles, { shouldReset: true, sources: [] });
+            await build.buildInitial();
+            await waitForPublication();
+            await build.refresh();
+            await waitForAsyncBuild();
+
+            for (let tick = 0; tick < 100 && !generate.mock.calls.length; tick++) await vi.advanceTimersByTimeAsync(10);
+            await waitForAsyncBuild();
+            return { generate, subtitles, updated };
+        };
+
+        it('replaces dictionary glosses with the sense the AI chose for the line and its reference lines', async () => {
+            const { generate, subtitles, updated } = await buildGlossedLine(true);
+
+            const prompt = generate.mock.calls[0][0].messages[0].content;
+            expect(prompt).toContain('2) word (dictionary) second sense');
+            expect(prompt).toContain('often a loose translation:\nreference');
+            expect(subtitles[0].tokenization?.tokens[0]).toEqual(expect.objectContaining({ gloss: 'second' }));
+            expect(updated).toHaveBeenLastCalledWith(
+                [
+                    expect.objectContaining({
+                        tokenization: expect.objectContaining({
+                            tokens: [expect.objectContaining({ gloss: 'second' })],
+                        }),
+                    }),
+                ],
+                expect.any(Array)
+            );
+        });
+
+        it('keeps the dictionary gloss without prompting when AI glosses are off', async () => {
+            const { generate, subtitles } = await buildGlossedLine(false);
+
+            expect(generate).not.toHaveBeenCalled();
+            expect(subtitles[0].tokenization?.tokens[0]).toEqual(expect.objectContaining({ gloss: 'first sense' }));
+        });
+    });
+
     describe('saveTokenLocal', () => {
         const lemma = 'うわ';
         const inflection = 'うわー';
@@ -1081,6 +1195,7 @@ describe('BuildAnnotations public boundary', () => {
                     settingsProvider,
                     mediaId: 'media-id',
                     subtitlesAt: () => ({ showing: [] }),
+                    ai: new LocalAiClient(),
                     subtitleAnnotationsUpdated: vi.fn(),
                     fetcher,
                 });
@@ -1223,6 +1338,7 @@ describe('BuildAnnotations public boundary', () => {
                 settingsProvider,
                 mediaId: 'media-id',
                 subtitlesAt: () => ({ showing: [] }),
+                ai: new LocalAiClient(),
                 subtitleAnnotationsUpdated: vi.fn(),
                 fetcher: mecabFetcher,
             });

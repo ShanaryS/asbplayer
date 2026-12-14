@@ -1308,63 +1308,84 @@ const DictionarySettingsTab: React.FC<Props> = ({
                             </Box>
 
                             {tokenAnnotationTriggerOptions.map(({ annotation, labelKey }) => {
+                                const annotationConfig = selectedDictionary.dictionaryTokenAnnotationConfig;
                                 const value = tokenAnnotationSelectionOptionValues(
-                                    tokenAnnotationSelection(
-                                        selectedDictionary.dictionaryTokenAnnotationConfig,
-                                        annotation
-                                    )
+                                    tokenAnnotationSelection(annotationConfig, annotation)
                                 );
                                 return (
-                                    <SettingsTextField
-                                        key={annotation}
-                                        select
-                                        fullWidth
-                                        color="primary"
-                                        variant="outlined"
-                                        size="small"
-                                        label={t(labelKey)}
-                                        value={value}
-                                        helperText={
-                                            annotation === 'pitchAccent'
-                                                ? dictionaryTokenPitchAccentUnderlineOverlineStyleWarning
-                                                : undefined
-                                        }
-                                        SelectProps={{
-                                            multiple: true,
-                                            // Allows wrapping. Prevents long status label string from widening the container.
-                                            SelectDisplayProps: { style: { whiteSpace: 'normal' } },
-                                            renderValue: (selected) => {
-                                                const selectedValues = tokenAnnotationOptionValues(selected);
-                                                const selection =
-                                                    tokenAnnotationSelectionFromOptionValues(selectedValues);
-                                                const statusLabels = tokenStatusSelectionLabels(
-                                                    selection.statuses,
-                                                    tokenAnnotationStatusLabel
+                                    <React.Fragment key={annotation}>
+                                        <SettingsTextField
+                                            select
+                                            fullWidth
+                                            color="primary"
+                                            variant="outlined"
+                                            size="small"
+                                            label={t(labelKey)}
+                                            value={value}
+                                            helperText={
+                                                annotation === 'pitchAccent'
+                                                    ? dictionaryTokenPitchAccentUnderlineOverlineStyleWarning
+                                                    : undefined
+                                            }
+                                            SelectProps={{
+                                                multiple: true,
+                                                // Allows wrapping. Prevents long status label string from widening the container.
+                                                SelectDisplayProps: { style: { whiteSpace: 'normal' } },
+                                                renderValue: (selected) => {
+                                                    const selectedValues = tokenAnnotationOptionValues(selected);
+                                                    const selection =
+                                                        tokenAnnotationSelectionFromOptionValues(selectedValues);
+                                                    const statusLabels = tokenStatusSelectionLabels(
+                                                        selection.statuses,
+                                                        tokenAnnotationStatusLabel
+                                                    );
+                                                    const stateLabels = selection.states.map(tokenAnnotationStateLabel);
+                                                    return (
+                                                        [...statusLabels, ...stateLabels].join(', ') ||
+                                                        t('settings.dictionaryTokenReadingAnnotationNever')
+                                                    );
+                                                },
+                                            }}
+                                            onChange={(e) => {
+                                                const selectedValues = tokenAnnotationOptionValues(e.target.value);
+                                                updateDictionaryTokenAnnotationStatusesAndStates(
+                                                    annotation,
+                                                    tokenAnnotationSelectionFromOptionValues(selectedValues)
                                                 );
-                                                const stateLabels = selection.states.map(tokenAnnotationStateLabel);
-                                                return (
-                                                    [...statusLabels, ...stateLabels].join(', ') ||
-                                                    t('settings.dictionaryTokenReadingAnnotationNever')
-                                                );
-                                            },
-                                        }}
-                                        onChange={(e) => {
-                                            const selectedValues = tokenAnnotationOptionValues(e.target.value);
-                                            updateDictionaryTokenAnnotationStatusesAndStates(
-                                                annotation,
-                                                tokenAnnotationSelectionFromOptionValues(selectedValues)
-                                            );
-                                        }}
-                                    >
-                                        {tokenAnnotationSelectOptions.map((option) => (
-                                            <MenuItem key={option.value} value={option.value}>
-                                                <ListItemIcon>
-                                                    <Checkbox checked={value.includes(option.value)} />
-                                                </ListItemIcon>
-                                                <ListItemText primary={option.label} />
-                                            </MenuItem>
-                                        ))}
-                                    </SettingsTextField>
+                                            }}
+                                        >
+                                            {tokenAnnotationSelectOptions.map((option) => (
+                                                <MenuItem key={option.value} value={option.value}>
+                                                    <ListItemIcon>
+                                                        <Checkbox checked={value.includes(option.value)} />
+                                                    </ListItemIcon>
+                                                    <ListItemText primary={option.label} />
+                                                </MenuItem>
+                                            ))}
+                                        </SettingsTextField>
+                                        {annotation === 'gloss' && value.length > 0 && (
+                                            <SwitchLabelWithHoverEffect
+                                                control={
+                                                    <Switch
+                                                        checked={annotationConfig.aiGlossEnabled}
+                                                        onChange={(e) => {
+                                                            const newTracks = [...dictionaryTracks];
+                                                            newTracks[selectedDictionaryTrack] = {
+                                                                ...newTracks[selectedDictionaryTrack],
+                                                                dictionaryTokenAnnotationConfig: {
+                                                                    ...annotationConfig,
+                                                                    aiGlossEnabled: e.target.checked,
+                                                                },
+                                                            };
+                                                            void onSettingChanged('dictionaryTracks', newTracks);
+                                                        }}
+                                                    />
+                                                }
+                                                label={t('settings.dictionaryTokenGlossAi')}
+                                                labelPlacement="start"
+                                            />
+                                        )}
+                                    </React.Fragment>
                                 );
                             })}
                             {supportsDictionaryPlayback && (

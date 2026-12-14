@@ -152,6 +152,7 @@ const dictionaryTrackSchema = z.strictObject({
     dictionaryPlaybackConfig: dictionaryPlaybackConfigSchema,
     dictionaryTokenAnnotationConfig: z.strictObject({
         colorizeEnabled: z.boolean(),
+        aiGlossEnabled: z.boolean(),
         video: tokenAnnotationDisplayConfigSchema,
         subtitlePlayer: tokenAnnotationDisplayConfigSchema,
         onStatuses: z.array(tokenAnnotationStatusSchema),

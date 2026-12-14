@@ -67,6 +67,7 @@ import type { ElementOverlay, ElementOverlayParams, KeyedHtml } from '@project/e
 import { CachingElementOverlay, OffsetAnchor } from '@project/extension/src/services/element-overlay';
 import { v4 as uuidv4 } from 'uuid';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
+import type { AiClient } from '@project/common/ai';
 import type Binding from '@/services/binding';
 import { extensionBackgroundClipboardWrite } from '@/services/clipboard';
 import { send, request } from '@project/extension/src/services/messaging';
@@ -162,7 +163,7 @@ export default class SubtitleController {
     onMouseOver?: (event: MouseEvent) => void;
     onMouseOut?: (event: MouseEvent) => void;
 
-    constructor(context: Binding, dictionary: DictionaryProvider, settings: SettingsProvider) {
+    constructor(context: Binding, dictionary: DictionaryProvider, settings: SettingsProvider, ai: AiClient) {
         this.context = context;
         this.dictionary = dictionary;
         this.settings = settings;
@@ -199,6 +200,7 @@ export default class SubtitleController {
             subtitleCollectionOptions,
             this.context.registeredVideoSrc,
             (updatedSubtitles) => this._subtitleAnnotationsUpdated(updatedSubtitles),
+            ai,
             () => this.context.currentTimeMs,
             new VideoFetcher(() => this.context.registeredVideoSrc)
         );

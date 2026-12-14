@@ -637,6 +637,7 @@
         "dictionaryDisplayIgnoredTokenReadings": "無視した単語の読み方を表示",
         "dictionaryTokenGlossAnnotation": "Display word definitions",
         "dictionaryTokenGlossAnnotationPreview": "Definition",
+        "dictionaryTokenGlossAi": "Fit definitions to the subtitle with AI",
         "dictionaryTokenPitchAccentAnnotation": "Display pitch accent (Japanese)",
         "dictionaryTokenPitchAccentAnnotationUnderlineOverlineStyle": "The \"{{style}}\" style may get mistaken for pitch accent markings, enabling \"{{pitchAccentOnHover}}\" is recommended.",
         "dictionaryTokenFrequencyAnnotation": "単語頻度を表示",

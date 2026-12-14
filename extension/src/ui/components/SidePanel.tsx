@@ -879,6 +879,7 @@ export default function SidePanel({
                                 subtitleReader={subtitleReader}
                                 dictionaryProvider={dictionaryProvider}
                                 settingsProvider={settingsProvider}
+                                ai={ai}
                                 onExplainSubtitle={
                                     aiModels.text && aiModels.text.state !== 'unavailable'
                                         ? handleExplainSubtitle

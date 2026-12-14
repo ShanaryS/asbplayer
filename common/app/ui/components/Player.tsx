@@ -34,6 +34,7 @@ import type { AsbplayerSettings, SettingsProvider, TokenStatus } from '@project/
 import { isIOS, isMobile } from 'react-device-detect';
 
 import type { DictionaryProvider } from '@project/common/dictionary-db';
+import type { AiClient } from '@project/common/ai';
 import { SubtitleCollection } from '@project/common/subtitle-collection';
 import { mergeSubtitleAnnotations, SubtitleAnnotations } from '@project/common/annotations';
 import { HoveredToken } from '@project/common/annotations/dom-hovered-token';
@@ -167,6 +168,7 @@ interface PlayerProps {
     subtitleReader: SubtitleReader;
     dictionaryProvider: DictionaryProvider;
     settingsProvider: SettingsProvider;
+    ai: AiClient;
     settings: AsbplayerSettings;
     onSettingsChanged: (settings: Partial<AsbplayerSettings>) => void;
     profile?: string;
@@ -332,6 +334,7 @@ function PlayerComponent(
         playbackTimelineFileName,
         playbackTimelineModeLabels,
         playbackTimelineOptionLabels,
+        ai,
         onExplainSubtitle,
     }: PlayerProps,
     ref: React.ForwardedRef<PlayerRef>
@@ -941,6 +944,7 @@ function PlayerComponent(
                     return allSubtitles;
                 });
             },
+            ai,
             () => clockRef.current.time({ maxMs: calculateLengthMs(videoDurationRef) })
         );
         if (subtitlesRef.current) subtitleAnnotations.setSubtitles(subtitlesRef.current, sourceStatesRef.current);
@@ -956,7 +960,7 @@ function PlayerComponent(
             asbTrace('playback/player', 'Unbinding subtitle annotation collection');
             subtitleCollectionRef.current.unbind();
         };
-    }, [channel, dictionaryProvider, settingsProvider, mediaId, tab, onSubtitles]);
+    }, [channel, dictionaryProvider, settingsProvider, ai, mediaId, tab, onSubtitles]);
 
     useEffect(() => {
         if (!subtitleCollectionRef.current) return;

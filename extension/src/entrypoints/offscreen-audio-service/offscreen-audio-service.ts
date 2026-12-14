@@ -27,8 +27,10 @@ import { Mp3Encoder } from '@project/common/audio-clip';
 import { base64ToBlob, bufferToBase64 } from '@project/common/util/base64';
 import { mp3WorkerFactory } from '@/services/mp3-worker-factory';
 import { send, errorReply } from '@project/extension/src/services/messaging';
+import { hostAiOperations } from '@/services/offscreen-ai-host';
 
 configureExtensionLogProvider();
+hostAiOperations();
 
 const audioRecorder = new AudioRecorder();
 

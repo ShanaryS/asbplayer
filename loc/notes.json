@@ -460,6 +460,7 @@
         "error.restoreSessionFailed": "Error shown when the app could not restore the files of a previously opened session, for example because they were moved or deleted.",
         "error.unsupportedFormat": "Shown beside a disabled embedded subtitle track in the track picker. {{format}} is the subtitle codec's display name, for example PGS or VOBSUB.",
         "error.embeddedSubtitlesLoadFailed": "Shown when asbplayer fails to read the list of subtitle tracks or extract the selected subtitles from the video file.",
+        "error.unsupportedLanguage": "Error shown when a feature cannot work in a language, such as when the browser's AI model cannot write the user's interface language. {{language}} is a language name, such as \"Korean\".",
         "info.disabledAllPlayModes": "Notification that no playback modes are currently enabled.",
         "info.cardNotExported": "Snackbar shown when a subtitle failed to export to Anki during a bulk export. {{reason}} is why the export failed.",
         "info.bulkExporting": "Progress text for a bulk export of subtitles to Anki. {{current}} is the number of subtitles exported so far and {{total}} is the total number of subtitles.",
@@ -816,7 +817,11 @@
         "settings.video.fitFill": "Video scaling option: stretch the picture to the shape of the player, distorting it.",
         "settings.video.zoom": "Slider label for magnifying the video picture.",
         "settings.video.positionX": "Slider label for which part of the video picture stays in view horizontally when it is zoomed or cropped.",
-        "settings.video.positionY": "Slider label for which part of the video picture stays in view vertically when it is zoomed or cropped."
+        "settings.video.positionY": "Slider label for which part of the video picture stays in view vertically when it is zoomed or cropped.",
+        "ai.notice": "Notice at the top of the AI panel. The AI model is built into the browser and runs on the user's computer instead of a server. The browser picks the model, so how fast it answers and how good the answers are varies.",
+        "ai.download": "Button that downloads the AI model the AI features need. A progress bar replaces it during the download.",
+        "ai.unavailable": "Warning shown when the AI features cannot run: the browser has no built-in AI, such as Firefox or Chrome on a phone, or this computer cannot run its model.",
+        "ai.failed": "Error shown when an AI request fails. {{message}} is the browser's error message, usually in English."
     },
     "extension": {
         "extensionDescription.message": "Description displayed for extension in browser's extension manager.",

@@ -208,6 +208,15 @@ export default class ChromeExtension {
         window.addEventListener('message', this.windowEventListener);
     }
 
+    get supportsAiSidePanel() {
+        return this.supportsSidePanel && gte(this.version, '1.25.0');
+    }
+
+    /** Whether the app can run its AI work on the extension's AI host, which the extension's pages share. */
+    get supportsAiHost() {
+        return this.installed && gte(this.version, '1.25.0');
+    }
+
     get supportsExtendedPageSettings() {
         return this.installed && gte(this.version, '1.25.0');
     }

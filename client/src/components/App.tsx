@@ -55,6 +55,9 @@ import type ChromeExtension from '@project/common/app/services/chrome-extension'
 import CopyHistory from '@project/common/app/ui/components/CopyHistory';
 import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
 import StatisticsDrawer from '@project/common/ui/components/StatisticsDrawer';
+import AiDrawer from '@project/common/ui/components/ai/AiDrawer';
+import { HostedAiClient, LocalAiClient, RemoteAiClient } from '@project/common/ai';
+import { connectExtensionAiHost } from '@project/common/app/services/extension-ai-host-port';
 import LandingPage from '@project/common/app/ui/components/LandingPage';
 import type { PlayerRef } from '@project/common/app/ui/components/Player';
 import Player from '@project/common/app/ui/components/Player';
@@ -383,6 +386,16 @@ function App({
     copyHistoryItemsRef.current = copyHistoryItems;
     const [copyHistoryOpen, setCopyHistoryOpen] = useState<boolean>(false);
     const [statisticsOpen, setStatisticsOpen] = useState<boolean>(false);
+    const [aiOpen, setAiOpen] = useState<boolean>(false);
+    // With the extension, the app's AI work shares the extension's queue, so that a conversation in the side panel
+    // interrupts the glosses the app is choosing.
+    const ai = useMemo(
+        () =>
+            extension.supportsAiHost && !isFirefox
+                ? new HostedAiClient(new LocalAiClient(), new RemoteAiClient(connectExtensionAiHost))
+                : new LocalAiClient(),
+        [extension]
+    );
     const [theaterMode, setTheaterMode] = useState<boolean>(playbackPreferences.theaterMode);
     const [hideSubtitlePlayer, setHideSubtitlePlayer] = useState<boolean>(playbackPreferences.hideSubtitleList);
     const [videoPopOut, setVideoPopOut] = useState<boolean>(false);
@@ -715,6 +728,7 @@ function App({
         const toggleInAppCopyHistory = async () => {
             await refreshCopyHistory();
             setStatisticsOpen(false);
+            setAiOpen(false);
             setCopyHistoryOpen((copyHistoryOpen) => !copyHistoryOpen);
             setVideoFullscreen(false);
         };
@@ -738,6 +752,7 @@ function App({
     const handleOpenStatistics = useCallback(() => {
         const toggleInAppStatistics = () => {
             setCopyHistoryOpen(false);
+            setAiOpen(false);
             setStatisticsOpen((statisticsOpen) => !statisticsOpen);
             setVideoFullscreen(false);
         };
@@ -791,6 +806,31 @@ function App({
         openStatisticsOverlay();
     }, [handleCloseStatisticsOverlay, openStatisticsOverlay, statisticsOverlayOpen]);
     const handleCloseCopyHistory = useCallback(() => setCopyHistoryOpen(false), []);
+    const handleOpenAi = useCallback(() => {
+        const toggleInAppAi = () => {
+            setCopyHistoryOpen(false);
+            setStatisticsOpen(false);
+            setAiOpen((aiOpen) => !aiOpen);
+            setVideoFullscreen(false);
+        };
+        if (isMobile) {
+            toggleInAppAi();
+        } else if (isFirefox) {
+            // Firefox doesn't support opening the side panel with a button from the app.
+            // So update the side panel state if it happens to be open,
+            // otherwise open the in-app drawer.
+            if (extension.supportsAiSidePanel && isSidePanelOpen) {
+                extension.toggleSidePanel('ai');
+            } else {
+                toggleInAppAi();
+            }
+        } else if (extension.supportsAiSidePanel) {
+            extension.toggleSidePanel('ai');
+        } else {
+            toggleInAppAi();
+        }
+    }, [extension, isSidePanelOpen]);
+    const handleCloseAi = useCallback(() => setAiOpen(false), []);
     const handleAppBarToggle = useCallback(() => {
         const newValue = !playbackPreferences.theaterMode;
         playbackPreferences.theaterMode = newValue;
@@ -1657,7 +1697,7 @@ function App({
     const appBarHidden = sources.videoFile !== undefined && ((theaterMode && !videoPopOut) || videoFullscreen);
     const mobileDialogOpen =
         settingsDialogOpen || copyHistoryOpen || statisticsOpen || ankiDialogOpen || subtitlePicker.open;
-    const effectiveDrawerOpen = !isMobile && (copyHistoryOpen || statisticsOpen) && !videoFullscreen;
+    const effectiveDrawerOpen = !isMobile && (copyHistoryOpen || statisticsOpen || aiOpen) && !videoFullscreen;
 
     useDocumentThemeColor({
         disabled: inVideoPlayer,
@@ -1767,6 +1807,14 @@ function App({
                                 mediaInfoFetcher={fetchStatisticsMediaInfo}
                                 sx={isMobile ? undefined : { p: 2 }}
                             />
+                            <AiDrawer
+                                open={aiOpen}
+                                showBackButton
+                                drawerWidth={drawerWidth}
+                                ai={ai}
+                                language={settings.language}
+                                onClose={handleCloseAi}
+                            />
                             {ankiDialogCard && (
                                 <AnkiDialog
                                     open={ankiDialogOpen}
@@ -1854,6 +1902,7 @@ function App({
                                 onClose={nothingLoaded ? undefined : handleClose}
                                 onOpenCopyHistory={handleOpenCopyHistory}
                                 onOpenStatistics={supportsDictionaryStatistics ? handleOpenStatistics : undefined}
+                                onOpenAi={handleOpenAi}
                                 onDownloadSubtitleFilesAsSrt={handleDownloadSubtitleFilesAsSrt}
                                 onDownloadSubtitleTimeline={handleDownloadSubtitleTimeline}
                                 onOpenSettings={handleOpenSettings}

@@ -32,6 +32,11 @@ import type {
     DictionaryUpdateRecordsMessage,
     DictionaryDeleteRecordsMessage,
     DictionaryGetRecordsMessage,
+    AiHostConnectedMessage,
+    AiHostReplyMessage,
+    ConnectAiHostMessage,
+    DisconnectAiHostMessage,
+    SendAiOperationMessage,
 } from '@project/common';
 import { ExtensionDictionaryStorage } from '@/services/extension-dictionary-storage';
 import { ExtensionSettingsStorage } from '@/services/extension-settings-storage';
@@ -39,6 +44,7 @@ import { ExtensionGlobalStateProvider } from '@/services/extension-global-state-
 import { configureExtensionLogProvider } from '@/services/extension-log-provider';
 import { isClipboardAppOrigin, isClipboardExtensionOrigin } from '@/services/clipboard';
 import { send, request } from '@project/extension/src/services/messaging';
+import { connectAiHost } from '@/services/extension-ai-client';
 
 const matches = [`*://${new URL(project.urls.app).hostname}/*`];
 
@@ -73,6 +79,37 @@ export default defineContentScript({
             };
             sendMessageToPlayer(message);
         });
+
+        /**
+         * The app's connections to the AI host, by the app's connection ID. A connection is undefined until its port
+         * opens, and is gone once either end disconnects.
+         */
+        const aiHostPorts = new Map<string, Browser.runtime.Port | undefined>();
+        const connectAppToAiHost = async (connectionId: string) => {
+            aiHostPorts.set(connectionId, undefined);
+            const port = await connectAiHost().catch((error) => {
+                asbError('content/ai', 'Failed to connect to the AI host:', error);
+                return undefined;
+            });
+            if (!aiHostPorts.has(connectionId)) {
+                port?.disconnect(); // The app gave up meanwhile
+                return;
+            }
+            if (!port) {
+                aiHostPorts.delete(connectionId);
+                sendMessageToPlayer({ command: 'disconnect-ai-host', connectionId } satisfies DisconnectAiHostMessage);
+                return;
+            }
+            aiHostPorts.set(connectionId, port);
+            port.onMessage.addListener((reply) =>
+                sendMessageToPlayer({ command: 'ai-host-reply', connectionId, reply } satisfies AiHostReplyMessage)
+            );
+            port.onDisconnect.addListener(() => {
+                aiHostPorts.delete(connectionId);
+                sendMessageToPlayer({ command: 'disconnect-ai-host', connectionId } satisfies DisconnectAiHostMessage);
+            });
+            sendMessageToPlayer({ command: 'ai-host-connected', connectionId } satisfies AiHostConnectedMessage);
+        };
 
         window.addEventListener('message', (event) => {
             void (async () => {
@@ -120,6 +157,21 @@ export default defineContentScript({
                                 asbError('content/clipboard', error);
                             }
                             sendMessageToPlayer({ response: written, messageId });
+                            break;
+                        }
+                        case 'connect-ai-host': {
+                            await connectAppToAiHost((command.message as ConnectAiHostMessage).connectionId);
+                            break;
+                        }
+                        case 'send-ai-operation': {
+                            const { connectionId, operation } = command.message as SendAiOperationMessage;
+                            aiHostPorts.get(connectionId)?.postMessage(operation);
+                            break;
+                        }
+                        case 'disconnect-ai-host': {
+                            const { connectionId } = command.message as DisconnectAiHostMessage;
+                            aiHostPorts.get(connectionId)?.disconnect();
+                            aiHostPorts.delete(connectionId);
                             break;
                         }
                         case 'get-settings': {

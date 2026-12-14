@@ -62,6 +62,9 @@ import { mp3WorkerFactory } from '@project/extension/src/services/mp3-worker-fac
 import { pgsParserWorkerFactory } from '@project/extension/src/services/pgs-parser-worker-factory';
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import StatisticsDrawer from '@project/common/ui/components/StatisticsDrawer';
+import AiDrawer from '@project/common/ui/components/ai/AiDrawer';
+import { HostedAiClient, LocalAiClient } from '@project/common/ai';
+import { createExtensionAiClient } from '@project/extension/src/services/extension-ai-client';
 import { useSidePanelRequestedLocation } from '@project/extension/src/ui/hooks/use-side-panel-requested-location';
 import { clearExtensionRequestedLocation } from '@/services/side-panel';
 import { uiTabRegistry } from '@project/extension/src/ui/hooks/use-media-id';
@@ -108,6 +111,9 @@ const sameAsbplayerInstance = (a: AsbplayerInstance, b: AsbplayerInstance) => {
 
 const emptyArray: VideoTabModel[] = [];
 const miningContext = new MiningContext();
+// Checks and downloads models itself, as an extension page can, and generates on the offscreen host that the app and
+// video pages share, so that one queue orders all AI work.
+const ai = new HostedAiClient(new LocalAiClient(), createExtensionAiClient());
 
 export default function SidePanel({
     dictionaryProvider,
@@ -644,6 +650,9 @@ export default function SidePanel({
 
     const [statisticsOpen, setStatisticsOpen] = useState<boolean>(false);
     const handleShowStatistics = useCallback(() => setStatisticsOpen(true), []);
+    const [aiOpen, setAiOpen] = useState<boolean>(false);
+    const handleShowAi = useCallback(() => setAiOpen(true), []);
+    const handleCloseAi = useCallback(() => setAiOpen(false), []);
     const handleCloseStatistics = useCallback(() => {
         setStatisticsOpen(false);
         void clearExtensionRequestedLocation().catch((error) =>
@@ -766,6 +775,15 @@ export default function SidePanel({
                     sx={{ p: 2 }}
                 />
             )}
+            {viewingAsbplayer && appRequestedLocation === 'ai' && (
+                <AiDrawer
+                    open
+                    showBackButton={false}
+                    ai={ai}
+                    language={settings.language}
+                    onClose={noOp} // Cannot close when in-app
+                />
+            )}
             {!viewingAsbplayer && (
                 <>
                     <CopyHistory
@@ -869,6 +887,13 @@ export default function SidePanel({
                                 onOpenInNewWindow={createStatisticsPopup}
                                 sx={{ p: 2 }}
                             />
+                            <AiDrawer
+                                open={aiOpen}
+                                showBackButton
+                                ai={ai}
+                                language={settings.language}
+                                onClose={handleCloseAi}
+                            />
                             <SidePanelTopControls
                                 ref={topControlsRef}
                                 show={showTopControls}
@@ -882,6 +907,7 @@ export default function SidePanel({
                                 onShowMiningHistory={handleShowCopyHistory}
                                 miningHistoryCount={copyHistoryItems.length}
                                 onShowStatistics={handleShowStatistics}
+                                onShowAi={handleShowAi}
                             />
                             <SidePanelBottomControls
                                 disabled={currentTabId !== syncedVideoTab?.id}

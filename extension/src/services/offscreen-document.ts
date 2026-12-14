@@ -26,7 +26,7 @@ const offscreenAudioServiceDocumentPromise = async () => {
         await browser.offscreen.createDocument({
             url: 'offscreen-audio-service.html',
             reasons: [browser.offscreen.Reason.USER_MEDIA],
-            justification: 'Audio recording and encoding',
+            justification: 'Audio recording and encoding, and on-device AI requests from pages',
         });
     }
 };

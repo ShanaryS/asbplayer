@@ -4,6 +4,7 @@ import LoadSubtitlesIcon from '@project/common/ui/components/LoadSubtitlesIcon';
 import SaveAltIcon from '@mui/icons-material/SaveAlt';
 import ImportExportIcon from '@mui/icons-material/ImportExport';
 import BarChartIcon from '@mui/icons-material/BarChart';
+import AiIcon from '@project/common/ui/components/ai/AiIcon';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import Grid from '@mui/material/Grid';
 import Box from '@mui/material/Box';
@@ -31,6 +32,7 @@ interface Props {
     onShowMiningHistory: () => void;
     miningHistoryCount: number;
     onShowStatistics: () => void;
+    onShowAi: () => void;
     disableBulkExport?: boolean;
 }
 
@@ -46,6 +48,7 @@ const SidePanelTopControls = React.forwardRef(function SidePanelTopControls(
         onShowMiningHistory,
         miningHistoryCount,
         onShowStatistics,
+        onShowAi,
         disableBulkExport,
     }: Props,
     ref: ForwardedRef<HTMLDivElement>
@@ -108,6 +111,13 @@ const SidePanelTopControls = React.forwardRef(function SidePanelTopControls(
                             <IconButton onClick={onShowStatistics}>
                                 <Tooltip title={t('statistics.title')}>
                                     <BarChartIcon />
+                                </Tooltip>
+                            </IconButton>
+                        </Grid>
+                        <Grid item>
+                            <IconButton onClick={onShowAi}>
+                                <Tooltip title="AI">
+                                    <AiIcon />
                                 </Tooltip>
                             </IconButton>
                         </Grid>

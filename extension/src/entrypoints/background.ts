@@ -107,6 +107,7 @@ import BrowserFeaturesHandler from '@/handlers/asbplayerv2/browser-features-hand
 import OpenStatisticsHandler from '@/handlers/video/open-statistics-handler';
 import StatisticsOverlayForwarderHandler from '@/handlers/statistics-overlay/statistics-overlay-forwarder-handler';
 import OpenStatisticsOverlayHandler from '@/handlers/open-statistics-overlay-handler';
+import AiHostHandler from '@/handlers/ai/ai-host-handler';
 import { ExtensionCopyHistoryRepository } from '@/services/copy-history-repository';
 import { recreateContextMenuItems } from '@/services/context-menus';
 import { sendToTab } from '@project/extension/src/services/messaging';
@@ -266,6 +267,7 @@ export default defineBackground(() => {
         new CurrentTabHandler(),
         new MobileOverlayForwarderHandler(),
         new StatisticsOverlayForwarderHandler(),
+        new AiHostHandler(),
     ];
 
     browser.runtime.onMessage.addListener(createCommandDispatcher(handlers));

@@ -29,6 +29,7 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import Popover from '@mui/material/Popover';
 import ErrorIcon from '@mui/icons-material/Error';
 import BarChartIcon from '@mui/icons-material/BarChart';
+import AiIcon from '@project/common/ui/components/ai/AiIcon';
 import { clipboardWrite } from '@project/common/util/clipboard';
 import useConfirmation from '@project/common/ui/hooks/use-confirmation';
 import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
@@ -49,6 +50,7 @@ interface BarProps {
     onOpenCopyHistory: () => void;
     onCopyLastError: (error: string) => void;
     onOpenStatistics?: () => void;
+    onOpenAi?: () => void;
 }
 
 interface StyleProps {
@@ -154,6 +156,7 @@ export default function Bar({
     onDownloadSubtitleTimeline,
     onCopyLastError,
     onOpenStatistics,
+    onOpenAi,
 }: BarProps) {
     const classes = useStyles({ drawerWidth });
     const { t } = useTranslation();
@@ -298,6 +301,18 @@ export default function Bar({
                                     className={`${classes.drawerButton}${drawerOpen ? ` ${classes.drawerButtonShift}` : ''}`}
                                 >
                                     <BarChartIcon />
+                                </IconButton>
+                            </Tooltip>
+                        )}
+                        {onOpenAi && (
+                            <Tooltip title="AI">
+                                <IconButton
+                                    edge="end"
+                                    color="inherit"
+                                    onClick={onOpenAi}
+                                    className={`${classes.drawerButton}${drawerOpen ? ` ${classes.drawerButtonShift}` : ''}`}
+                                >
+                                    <AiIcon />
                                 </IconButton>
                             </Tooltip>
                         )}

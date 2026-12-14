@@ -33,6 +33,7 @@ import type {
     IndexedSubtitleModel,
     AudioErrorCode,
 } from '@project/common/model';
+import type { AiHostMessage, AiOperation } from '@project/common/ai/remote-ai-client';
 import type { AsbPlayerToVideoCommandV2 } from '@project/common/protocol/command';
 import type { LogLine, LogSnapshot } from '@project/common/util/log-utils';
 import type {
@@ -889,7 +890,7 @@ export interface GrantedActiveTabPermissionMessage extends Message {
     readonly command: 'granted-active-tab-permission';
 }
 
-export type SidePanelLocation = 'mining-history' | 'statistics';
+export type SidePanelLocation = 'mining-history' | 'statistics' | 'ai';
 
 export interface ToggleSidePanelMessage extends Message {
     readonly command: 'toggle-side-panel';
@@ -899,6 +900,41 @@ export interface ToggleSidePanelMessage extends Message {
 export interface OpenSidePanelLocationMessage extends Message {
     readonly command: 'open-side-panel-location';
     readonly location: SidePanelLocation;
+}
+
+/**
+ * Asks the extension's script on the app's page to connect to the extension's AI host, so that the app's AI work
+ * shares one queue with the side panel and video pages. A connection carries one operation, like the extension's
+ * own AI ports. The script answers with AiHostConnectedMessage, or with DisconnectAiHostMessage when it cannot.
+ */
+export interface ConnectAiHostMessage extends Message {
+    readonly command: 'connect-ai-host';
+    readonly connectionId: string;
+}
+
+export interface AiHostConnectedMessage extends Message {
+    readonly command: 'ai-host-connected';
+    readonly connectionId: string;
+}
+
+/** The operation the app sends over its connection to the AI host. */
+export interface SendAiOperationMessage extends Message {
+    readonly command: 'send-ai-operation';
+    readonly connectionId: string;
+    readonly operation: AiOperation;
+}
+
+/** What the AI host sends back over the app's connection. */
+export interface AiHostReplyMessage extends Message {
+    readonly command: 'ai-host-reply';
+    readonly connectionId: string;
+    readonly reply: AiHostMessage;
+}
+
+/** Ends a connection to the AI host, from either end. */
+export interface DisconnectAiHostMessage extends Message {
+    readonly command: 'disconnect-ai-host';
+    readonly connectionId: string;
 }
 
 export interface OpenStatisticsMessage extends Message {

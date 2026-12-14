@@ -243,7 +243,8 @@
         "videoPlayerDragAndDropNotAllowed": "Le lecteur vidéo ne peut pas recevoir de fichiers glissés. Déposez-les en dehors de la zone de la vidéo.",
         "restoreSessionFailed": "Impossible de restaurer la dernière session. Les fichiers ont peut-être été déplacés ou supprimés.",
         "unsupportedFormat": "Unsupported format: {{format}}",
-        "embeddedSubtitlesLoadFailed": "Failed to load embedded subtitles"
+        "embeddedSubtitlesLoadFailed": "Failed to load embedded subtitles",
+        "unsupportedLanguage": "{{language}} is not supported."
     },
     "extension": {
         "settings": {
@@ -903,5 +904,11 @@
         "incomingRequest": "An external extension is requesting to connect to asbplayer.",
         "extensionDetailsHelper": "Extension details can be viewed at <0>{{address}}</0>.",
         "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
+    },
+    "ai": {
+        "notice": "AI features use your browser's built-in model, which runs on this device. The browser chooses the model, so speed and quality vary.",
+        "download": "Download AI models",
+        "unavailable": "Built-in AI is not available in this browser.",
+        "failed": "The AI request failed: {{message}}"
     }
 }

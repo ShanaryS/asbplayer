@@ -57,6 +57,7 @@ it('starts at default settings', async () => {
     expect(initialSettings.lastPlaybackModes).toEqual([PlayMode.normal]);
     expect(initialSettings.lastPlaybackPositions).toEqual([]);
     expect(initialSettings.showSubtitleListMiningButton).toBe(true);
+    expect(initialSettings.showSubtitleListAiButton).toBe(true);
     expect(initialSettings.subtitleListTimestampDisplay).toBe(SubtitleListTimestampDisplay.startAndEnd);
     expect(initialSettings.keyBindSet.jumpToPreviousToken).toEqual({ keys: 'Q+W' });
     expect(initialSettings.keyBindSet.jumpToNextToken).toEqual({ keys: 'Q+E' });

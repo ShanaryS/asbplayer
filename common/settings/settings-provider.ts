@@ -222,6 +222,7 @@ export const defaultSettings: AsbplayerSettings = {
     themeType: 'dark',
     videoSubtitleSplitBehavior: VideoSubtitleSplitBehavior.rememberSplitPosition,
     showSubtitleListMiningButton: true,
+    showSubtitleListAiButton: true,
     subtitleListTimestampDisplay: SubtitleListTimestampDisplay.startAndEnd,
     copyToClipboardOnMine: false,
     rememberSubtitleOffset: true,

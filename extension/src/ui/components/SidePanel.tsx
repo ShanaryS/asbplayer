@@ -3,6 +3,7 @@ import { download } from '@project/common/util';
 import { MediaFragment } from '@project/common';
 import type {
     AsbplayerInstance,
+    AsbPlayerCommand,
     Command,
     Message,
     OpenStatisticsOverlayMessage,
@@ -20,6 +21,8 @@ import type {
     CurrentTimeToVideoMessage,
     RequestSubtitlesResponse,
     JumpToSubtitleMessage,
+    AiContextMessage,
+    AiExplainMessage,
     DownloadImageMessage,
     DownloadAudioMessage,
     CardExportedMessage,
@@ -63,14 +66,17 @@ import { pgsParserWorkerFactory } from '@project/extension/src/services/pgs-pars
 import type { DictionaryProvider } from '@project/common/dictionary-db';
 import StatisticsDrawer from '@project/common/ui/components/StatisticsDrawer';
 import AiDrawer from '@project/common/ui/components/ai/AiDrawer';
-import { HostedAiClient, LocalAiClient } from '@project/common/ai';
+import { bcp47Language, HostedAiClient, LocalAiClient } from '@project/common/ai';
 import { createExtensionAiClient } from '@project/extension/src/services/extension-ai-client';
+import { explainSubtitle } from '@project/common/ai/features/explain';
+import type { ExplainTarget } from '@project/common/ai/features/explain';
+import { useAiModels } from '@project/common/ui/hooks/use-ai-models';
 import { useSidePanelRequestedLocation } from '@project/extension/src/ui/hooks/use-side-panel-requested-location';
 import { clearExtensionRequestedLocation } from '@/services/side-panel';
 import { uiTabRegistry } from '@project/extension/src/ui/hooks/use-media-id';
 import { createStatisticsPopup } from '@/services/statistics-util';
 import { docsUrl } from '@project/common/util/project';
-import { send, sendToTab, requestFromTab } from '@project/extension/src/services/messaging';
+import { aiContextPortName, send, sendToTab, requestFromTab } from '@project/extension/src/services/messaging';
 
 interface Props {
     dictionaryProvider: DictionaryProvider;
@@ -653,6 +659,52 @@ export default function SidePanel({
     const [aiOpen, setAiOpen] = useState<boolean>(false);
     const handleShowAi = useCallback(() => setAiOpen(true), []);
     const handleCloseAi = useCallback(() => setAiOpen(false), []);
+    const aiModels = useAiModels(ai, bcp47Language(settings.language));
+    const [aiExplainTarget, setAiExplainTarget] = useState<ExplainTarget>();
+    // Annotation updates replace subtitles often, which should not replace the subtitle list's callbacks.
+    const aiExplainSourcesRef = useRef({ subtitles, dictionaryTracks: settings.dictionaryTracks });
+    aiExplainSourcesRef.current = { subtitles, dictionaryTracks: settings.dictionaryTracks };
+    const handleExplainSubtitle = useCallback((subtitle: DisplaySubtitleModel) => {
+        const requestedAt = Date.now();
+        setAiOpen(true);
+        const { subtitles, dictionaryTracks } = aiExplainSourcesRef.current;
+        void explainSubtitle(subtitles ?? [], subtitle, dictionaryTracks).then((request) =>
+            setAiExplainTarget({ request, requestedAt })
+        );
+    }, []);
+
+    // The app opens its AI features here when the extension can show them, and sends what they need.
+    const [appAiContext, setAppAiContext] = useState<AiContextMessage>();
+    const [appAiExplainTarget, setAppAiExplainTarget] = useState<ExplainTarget>();
+    /**
+     * The app whose AI features were shown last. They stay mounted while other tabs are viewed, so that the
+     * conversation is still there on return, and start over when another app's are shown.
+     */
+    const [aiAppId, setAiAppId] = useState<string>();
+    const appId = viewingAsbplayer?.id;
+    if (appId && appRequestedLocation === 'ai' && appId !== aiAppId) {
+        setAiAppId(appId);
+        setAppAiContext(undefined);
+        setAppAiExplainTarget(undefined);
+    }
+    useEffect(() => {
+        if (currentTabId === undefined || !appId || appId !== aiAppId) {
+            return;
+        }
+
+        // The app sends what it plays through the port while it is open. A reloaded app is a new app to connect to.
+        const port = browser.tabs.connect(currentTabId, { name: aiContextPortName, frameId: 0 });
+        port.onMessage.addListener(({ message }: AsbPlayerCommand<AiContextMessage | AiExplainMessage>) => {
+            if (message.command === 'ai-context') {
+                setAppAiContext(message);
+            } else {
+                const { target } = message;
+                // The app sends a recent request again when asked for its context, which should explain it once.
+                setAppAiExplainTarget((current) => (current?.requestedAt === target.requestedAt ? current : target));
+            }
+        });
+        return () => port.disconnect();
+    }, [aiAppId, currentTabId, appId]);
     const handleCloseStatistics = useCallback(() => {
         setStatisticsOpen(false);
         void clearExtensionRequestedLocation().catch((error) =>
@@ -775,12 +827,16 @@ export default function SidePanel({
                     sx={{ p: 2 }}
                 />
             )}
-            {viewingAsbplayer && appRequestedLocation === 'ai' && (
+            {aiAppId !== undefined && (
                 <AiDrawer
-                    open
+                    key={aiAppId}
+                    open={appId === aiAppId && appRequestedLocation === 'ai'}
                     showBackButton={false}
                     ai={ai}
+                    models={aiModels}
                     language={settings.language}
+                    title={appAiContext?.title}
+                    explainTarget={appAiExplainTarget}
                     onClose={noOp} // Cannot close when in-app
                 />
             )}
@@ -823,6 +879,11 @@ export default function SidePanel({
                                 subtitleReader={subtitleReader}
                                 dictionaryProvider={dictionaryProvider}
                                 settingsProvider={settingsProvider}
+                                onExplainSubtitle={
+                                    aiModels.text && aiModels.text.state !== 'unavailable'
+                                        ? handleExplainSubtitle
+                                        : undefined
+                                }
                                 settings={settings}
                                 onSettingsChanged={onSettingsChanged}
                                 playbackPreferences={playbackPreferences}
@@ -891,7 +952,10 @@ export default function SidePanel({
                                 open={aiOpen}
                                 showBackButton
                                 ai={ai}
+                                models={aiModels}
                                 language={settings.language}
+                                title={syncedVideoTab?.title ?? subtitleFileNames?.[0]}
+                                explainTarget={aiExplainTarget}
                                 onClose={handleCloseAi}
                             />
                             <SidePanelTopControls

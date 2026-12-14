@@ -1168,6 +1168,35 @@ describe('Yomitan', () => {
         }
     );
 
+    it('lists the senses of every exact primary headword so the context can choose between readings', async () => {
+        const fetcher = new MockFetcher();
+        const source = makeSource({ originalText: '生物' });
+        fetcher.fetch.mockResolvedValue({
+            dictionaryEntries: [
+                makeEntry({
+                    headwords: [makeHeadword({ term: '生物', reading: 'なまもの', sources: [source] })],
+                    definitions: [makeDefinition({ dictionaryIndex: 1, entries: ['raw food', 'perishables'] })],
+                }),
+                makeEntry({
+                    headwords: [
+                        makeHeadword({ headwordIndex: 0, term: '生', sources: [makeSource({ matchType: 'prefix' })] }),
+                        makeHeadword({ headwordIndex: 1, term: '生物', reading: 'せいぶつ', sources: [source] }),
+                    ],
+                    definitions: [
+                        makeDefinition({ dictionaryIndex: 0, headwordIndices: [0], entries: ['prefix match'] }),
+                        makeDefinition({ dictionaryIndex: 0, headwordIndices: [1], entries: ['living organism'] }),
+                    ],
+                }),
+            ],
+        });
+        const yomitan = new Yomitan(testDictionaryTrack(), fetcher);
+
+        await expect(yomitan.senses('生物')).resolves.toEqual([
+            { headword: '生物【せいぶつ】', dictionary: 'Test Dictionary', text: 'living organism' },
+            { headword: '生物【なまもの】', dictionary: 'Test Dictionary', text: 'raw food; perishables' },
+        ]);
+    });
+
     it('preserves Yomitan definition ranking within the same dictionary', async () => {
         const fetcher = new MockFetcher();
         fetcher.fetch.mockResolvedValue({

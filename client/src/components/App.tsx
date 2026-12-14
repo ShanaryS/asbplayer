@@ -56,8 +56,11 @@ import CopyHistory from '@project/common/app/ui/components/CopyHistory';
 import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
 import StatisticsDrawer from '@project/common/ui/components/StatisticsDrawer';
 import AiDrawer from '@project/common/ui/components/ai/AiDrawer';
-import { HostedAiClient, LocalAiClient, RemoteAiClient } from '@project/common/ai';
+import { bcp47Language, HostedAiClient, LocalAiClient, RemoteAiClient } from '@project/common/ai';
 import { connectExtensionAiHost } from '@project/common/app/services/extension-ai-host-port';
+import { explainSubtitle } from '@project/common/ai/features/explain';
+import type { ExplainTarget } from '@project/common/ai/features/explain';
+import { useAiModels } from '@project/common/ui/hooks/use-ai-models';
 import LandingPage from '@project/common/app/ui/components/LandingPage';
 import type { PlayerRef } from '@project/common/app/ui/components/Player';
 import Player from '@project/common/app/ui/components/Player';
@@ -116,6 +119,11 @@ const extensionUrl = isFirefox
         : project.extension.firefox.storeUrl
     : project.extension.chrome.storeUrl;
 const fileExtensionPattern = /\.[^.]+$/;
+
+/** An explain request made this recently reaches a side panel that opens for it. Older ones are left out. */
+const aiPendingExplainMs = 15_000;
+/** Context updates for the AI features in the side panel wait this long, so that bursts of changes send once. */
+const aiContextUpdateDelayMs = 1000;
 
 const useContentStyles = makeStyles<Theme, ContentProps>((theme) => ({
     content: {
@@ -396,6 +404,12 @@ function App({
                 : new LocalAiClient(),
         [extension]
     );
+    const aiModels = useAiModels(ai, bcp47Language(settings.language));
+    const [aiExplainTarget, setAiExplainTarget] = useState<ExplainTarget>();
+    /** The last explain request sent to the side panel, which a side panel that opens for it asks for again. */
+    const aiSidePanelExplainTargetRef = useRef<ExplainTarget>(undefined);
+    /** Whether the side panel shows the AI features for this app, and so wants to know what it plays. */
+    const [aiContextRequested, setAiContextRequested] = useState<boolean>(false);
     const [theaterMode, setTheaterMode] = useState<boolean>(playbackPreferences.theaterMode);
     const [hideSubtitlePlayer, setHideSubtitlePlayer] = useState<boolean>(playbackPreferences.hideSubtitleList);
     const [videoPopOut, setVideoPopOut] = useState<boolean>(false);
@@ -806,31 +820,81 @@ function App({
         openStatisticsOverlay();
     }, [handleCloseStatisticsOverlay, openStatisticsOverlay, statisticsOverlayOpen]);
     const handleCloseCopyHistory = useCallback(() => setCopyHistoryOpen(false), []);
+    // Firefox doesn't support opening the side panel with a button from the app,
+    // so AI opens there only if the side panel happens to be open.
+    const aiInSidePanel = !isMobile && extension.supportsAiSidePanel && (!isFirefox || isSidePanelOpen);
     const handleOpenAi = useCallback(() => {
-        const toggleInAppAi = () => {
-            setCopyHistoryOpen(false);
-            setStatisticsOpen(false);
-            setAiOpen((aiOpen) => !aiOpen);
-            setVideoFullscreen(false);
-        };
-        if (isMobile) {
-            toggleInAppAi();
-        } else if (isFirefox) {
-            // Firefox doesn't support opening the side panel with a button from the app.
-            // So update the side panel state if it happens to be open,
-            // otherwise open the in-app drawer.
-            if (extension.supportsAiSidePanel && isSidePanelOpen) {
+        if (aiInSidePanel) {
+            extension.toggleSidePanel('ai');
+            return;
+        }
+
+        setCopyHistoryOpen(false);
+        setStatisticsOpen(false);
+        setAiOpen((aiOpen) => !aiOpen);
+        setVideoFullscreen(false);
+    }, [extension, aiInSidePanel]);
+    const handleCloseAi = useCallback(() => setAiOpen(false), []);
+    // Annotation updates replace subtitles often, which should not replace the subtitle list's callbacks.
+    const aiExplainSourcesRef = useRef({ subtitles, dictionaryTracks: settings.dictionaryTracks });
+    aiExplainSourcesRef.current = { subtitles, dictionaryTracks: settings.dictionaryTracks };
+    const handleExplainSubtitle = useCallback(
+        (subtitle: DisplaySubtitleModel) => {
+            const requestedAt = Date.now();
+            if (aiInSidePanel) {
                 extension.toggleSidePanel('ai');
             } else {
-                toggleInAppAi();
+                setCopyHistoryOpen(false);
+                setStatisticsOpen(false);
+                setAiOpen(true);
             }
-        } else if (extension.supportsAiSidePanel) {
-            extension.toggleSidePanel('ai');
-        } else {
-            toggleInAppAi();
+
+            const { subtitles, dictionaryTracks } = aiExplainSourcesRef.current;
+            void explainSubtitle(subtitles, subtitle, dictionaryTracks).then((request) => {
+                const target = { request, requestedAt };
+                if (aiInSidePanel) {
+                    aiSidePanelExplainTargetRef.current = target;
+                    extension.publishAiExplain(target);
+                } else {
+                    setAiExplainTarget(target);
+                }
+            });
+        },
+        [extension, aiInSidePanel]
+    );
+    const aiContext = useMemo(() => ({ title: fileName }), [fileName]);
+    const aiContextRef = useRef(aiContext);
+    aiContextRef.current = aiContext;
+    useEffect(() => {
+        if (inVideoPlayer) {
+            return;
         }
-    }, [extension, isSidePanelOpen]);
-    const handleCloseAi = useCallback(() => setAiOpen(false), []);
+
+        return extension.subscribe((message: ExtensionMessage) => {
+            if (message.data.command === 'release-ai-context') {
+                setAiContextRequested(false);
+                return;
+            }
+
+            if (message.data.command !== 'request-ai-context') {
+                return;
+            }
+
+            setAiContextRequested(true);
+            extension.publishAiContext(aiContextRef.current);
+            // The side panel may have opened for an explain request that the app sent before it could listen.
+            const target = aiSidePanelExplainTargetRef.current;
+            if (target && Date.now() - target.requestedAt < aiPendingExplainMs) extension.publishAiExplain(target);
+        });
+    }, [extension, inVideoPlayer]);
+    useEffect(() => {
+        if (!aiContextRequested) {
+            return;
+        }
+
+        const timeout = setTimeout(() => extension.publishAiContext(aiContext), aiContextUpdateDelayMs);
+        return () => clearTimeout(timeout);
+    }, [extension, aiContextRequested, aiContext]);
     const handleAppBarToggle = useCallback(() => {
         const newValue = !playbackPreferences.theaterMode;
         playbackPreferences.theaterMode = newValue;
@@ -1812,7 +1876,10 @@ function App({
                                 showBackButton
                                 drawerWidth={drawerWidth}
                                 ai={ai}
+                                models={aiModels}
                                 language={settings.language}
+                                title={fileName}
+                                explainTarget={aiExplainTarget}
                                 onClose={handleCloseAi}
                             />
                             {ankiDialogCard && (
@@ -1962,6 +2029,11 @@ function App({
                                     settings={settings}
                                     dictionaryProvider={dictionaryProvider}
                                     settingsProvider={settingsProvider}
+                                    onExplainSubtitle={
+                                        aiModels.text && aiModels.text.state !== 'unavailable'
+                                            ? handleExplainSubtitle
+                                            : undefined
+                                    }
                                     onSettingsChanged={onSettingsChanged}
                                     profile={profile}
                                     playbackPreferences={playbackPreferences}

@@ -384,6 +384,31 @@ const glossFromDefinitionEntry = (entry: TermDefinitionEntry): string | null => 
     }
 };
 
+const MAX_SENSE_TEXT_LENGTH = 300; // Keeps long entries with examples from crowding out other senses
+
+/** One dictionary definition of a headword, as plain text. */
+export interface TermSense {
+    /** The term, with its reading when they differ. */
+    readonly headword: string;
+    readonly dictionary: string;
+    readonly text: string;
+}
+
+const definitionEntryText = (entry: TermDefinitionEntry): string => {
+    if (typeof entry === 'string') return normalizeGloss(entry);
+    switch (entry.type) {
+        case 'text':
+            return normalizeGloss(entry.text);
+        case 'image':
+            return '';
+        case 'structured-content':
+            return normalizeGloss(structuredContentText(entry.content));
+    }
+};
+
+const headwordLabel = ({ term, reading }: TermHeadword) =>
+    reading && reading !== term ? `${term}【${reading}】` : term;
+
 const imageGlossFromDefinitionEntry = (entry: TermDefinitionEntry): string | null => {
     if (typeof entry === 'string' || entry.type === 'text') return null;
     return entry.type === 'image' ? imageGloss(entry) : structuredContentImageGloss(entry.content);
@@ -398,6 +423,7 @@ export class Yomitan {
     private readonly frequencyCache: Map<string, number | null>;
     private readonly glossCache: Map<string, string | null>;
     private readonly pitchAccentCache: Map<string, PitchAccentPosition | null>;
+    private readonly sensesCache: Map<string, readonly TermSense[]>;
     private readonly frequencyModeInferenceData: Map<string, Map<string, number>>;
     private readonly inferredFrequencyModes: Map<string, FrequencyMode>;
     private readonly lemmaTokenFallback: boolean; // Allow collecting ungrouped segments (no dictionary entry)
@@ -426,6 +452,7 @@ export class Yomitan {
         this.frequencyCache = new Map();
         this.glossCache = new Map();
         this.pitchAccentCache = new Map();
+        this.sensesCache = new Map();
         this.frequencyModeInferenceData = new Map();
         this.inferredFrequencyModes = new Map();
         this.lemmaTokenFallback = options?.lemmaTokenFallback ?? false;
@@ -482,6 +509,7 @@ export class Yomitan {
         this.frequencyCache.clear();
         this.glossCache.clear();
         this.pitchAccentCache.clear();
+        this.sensesCache.clear();
         this.frequencyModeInferenceData.clear();
         this.inferredFrequencyModes.clear();
         this.lastCancelledAt = Date.now();
@@ -1025,6 +1053,60 @@ export class Yomitan {
         } finally {
             setTimeout(() => this.asyncSemaphore.release(semaphoreId), TERM_ENTRIES_DEBOUNCE_MS);
         }
+    }
+
+    /**
+     * Get every sense of the token's exact matches, across readings and dictionaries, so that a caller with the
+     * surrounding text can choose the sense that fits.
+     */
+    async senses(token: string, yomitanUrl?: string): Promise<readonly TermSense[]> {
+        const cached = this.sensesCache.get(token);
+        if (cached) return cached;
+        if (!HAS_LETTER_REGEX.test(token)) return [];
+
+        const semaphoreId = await this.asyncSemaphore.acquire();
+        try {
+            const cached = this.sensesCache.get(token);
+            if (cached) return cached;
+            const res: TermEntriesResult = await this._executeAction('termEntries', { term: token }, yomitanUrl);
+            if (!Array.isArray(res?.dictionaryEntries)) {
+                throw new Error(`Unexpected Yomitan termEntries response: ${JSON.stringify(res)}`);
+            }
+            const senses = this.extractSenses(token, res.dictionaryEntries);
+            this.sensesCache.set(token, senses);
+            return senses;
+        } finally {
+            setTimeout(() => this.asyncSemaphore.release(semaphoreId), TERM_ENTRIES_DEBOUNCE_MS);
+        }
+    }
+
+    private extractSenses(token: string, entries: TermDictionaryEntry[]): TermSense[] {
+        const senses: (TermSense & { dictionaryIndex: number })[] = [];
+        for (const entry of entries) {
+            const headwordsByIndex = new Map<number, TermHeadword>();
+            for (const [i, headword] of entry.headwords.entries()) {
+                const matches = headword.sources.some(
+                    (source) => source.originalText === token && source.isPrimary && source.matchType === 'exact'
+                );
+                if (matches) headwordsByIndex.set(headword.headwordIndex ?? i, headword); // Same indexing as extractGloss
+            }
+            if (!headwordsByIndex.size) continue;
+            for (const definition of entry.definitions) {
+                const headword = definition.headwordIndices.map((i) => headwordsByIndex.get(i)).find(Boolean);
+                if (!headword) continue;
+                const text = definition.entries.map(definitionEntryText).filter(Boolean).join('; ');
+                if (!text) continue;
+                senses.push({
+                    headword: headwordLabel(headword),
+                    dictionary: definition.dictionaryAlias || definition.dictionary,
+                    text: text.length > MAX_SENSE_TEXT_LENGTH ? `${text.slice(0, MAX_SENSE_TEXT_LENGTH)}…` : text,
+                    dictionaryIndex: definition.dictionaryIndex,
+                });
+            }
+        }
+        return senses
+            .sort((a, b) => a.dictionaryIndex - b.dictionaryIndex)
+            .map(({ headword, dictionary, text }) => ({ headword, dictionary, text }));
     }
 
     private extractGloss(token: string, entries: TermDictionaryEntry[]): string | null {

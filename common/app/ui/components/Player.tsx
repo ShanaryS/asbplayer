@@ -194,6 +194,8 @@ interface PlayerProps {
     onTabSelected: (tab: VideoTabModel) => void;
     onAnkiDialogRequest: () => void;
     onAnkiDialogRewind: () => void;
+    /** Asks AI to explain a subtitle, or undefined where AI cannot. */
+    onExplainSubtitle?: (subtitle: DisplaySubtitleModel) => void;
     onAppBarToggle: () => void;
     onHideSubtitlePlayer: () => void;
     onVideoPopOut: () => void;
@@ -330,6 +332,7 @@ function PlayerComponent(
         playbackTimelineFileName,
         playbackTimelineModeLabels,
         playbackTimelineOptionLabels,
+        onExplainSubtitle,
     }: PlayerProps,
     ref: React.ForwardedRef<PlayerRef>
 ) {
@@ -2032,6 +2035,7 @@ function PlayerComponent(
                         onMouseOver={handleMouseOver}
                         onMouseOut={handleMouseOut}
                         onOffsetChange={handleOffsetChange}
+                        onExplainSubtitle={onExplainSubtitle}
                         onToggleSubtitleTrack={handleToggleSubtitleTrack}
                         onMarkTokenStatus={handleMarkTokenStatus}
                         onToggleTokenIgnored={handleToggleTokenIgnored}

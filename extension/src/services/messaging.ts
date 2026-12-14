@@ -25,6 +25,12 @@ import type { Command, Message } from '@project/common';
 
 const defaultRequestTimeoutMs = 60_000;
 
+/**
+ * The port the side panel holds open to the app's tab while it shows the app's AI features. The app sends what it
+ * plays, and explain requests, through it until it closes.
+ */
+export const aiContextPortName = 'asbplayer-ai-context';
+
 export interface RequestOptions {
     /** Milliseconds to wait for the reply, or `null` to wait as long as the receiver takes. */
     readonly timeoutMs?: number | null;

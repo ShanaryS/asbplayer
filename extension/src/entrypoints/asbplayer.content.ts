@@ -32,6 +32,8 @@ import type {
     DictionaryUpdateRecordsMessage,
     DictionaryDeleteRecordsMessage,
     DictionaryGetRecordsMessage,
+    ReleaseAiContextMessage,
+    RequestAiContextMessage,
     AiHostConnectedMessage,
     AiHostReplyMessage,
     ConnectAiHostMessage,
@@ -43,7 +45,7 @@ import { ExtensionSettingsStorage } from '@/services/extension-settings-storage'
 import { ExtensionGlobalStateProvider } from '@/services/extension-global-state-provider';
 import { configureExtensionLogProvider } from '@/services/extension-log-provider';
 import { isClipboardAppOrigin, isClipboardExtensionOrigin } from '@/services/clipboard';
-import { send, request } from '@project/extension/src/services/messaging';
+import { aiContextPortName, send, request } from '@project/extension/src/services/messaging';
 import { connectAiHost } from '@/services/extension-ai-client';
 
 const matches = [`*://${new URL(project.urls.app).hostname}/*`];
@@ -78,6 +80,19 @@ export default defineContentScript({
                 state,
             };
             sendMessageToPlayer(message);
+        });
+
+        // Side panels that show the app's AI features, which the app sends what it plays while any is open.
+        const aiContextPorts = new Set<Browser.runtime.Port>();
+        browser.runtime.onConnect.addListener((port) => {
+            if (port.name !== aiContextPortName) return;
+            aiContextPorts.add(port);
+            port.onDisconnect.addListener(() => {
+                aiContextPorts.delete(port);
+                if (aiContextPorts.size) return;
+                sendMessageToPlayer({ command: 'release-ai-context' } satisfies ReleaseAiContextMessage);
+            });
+            sendMessageToPlayer({ command: 'request-ai-context' } satisfies RequestAiContextMessage);
         });
 
         /**
@@ -435,6 +450,10 @@ export default defineContentScript({
                             }
                             break;
                         }
+                        case 'ai-context':
+                        case 'ai-explain':
+                            for (const port of aiContextPorts) port.postMessage(command);
+                            break;
                         default:
                             send(command);
                             break;

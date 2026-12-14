@@ -1,4 +1,5 @@
 import type { SubtitleReference } from '@project/common/subtitle-reader/subtitle-stream';
+import type { ExplainTarget } from '@project/common/ai/features/explain';
 import type {
     AsbPlayerCommand,
     AsbPlayerToVideoCommandV2,
@@ -18,6 +19,8 @@ import type {
     Message,
     MessageWithId,
     ToggleSidePanelMessage,
+    AiContextMessage,
+    AiExplainMessage,
     PublishCardMessage,
     SetSettingsMessage,
     SettingsUpdatedMessage,
@@ -515,6 +518,22 @@ export default class ChromeExtension {
                 command: 'toggle-side-panel',
                 location,
             },
+        };
+        window.postMessage(command);
+    }
+
+    publishAiContext(context: Omit<AiContextMessage, 'command'>) {
+        const command: AsbPlayerCommand<AiContextMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'ai-context', ...context },
+        };
+        window.postMessage(command);
+    }
+
+    publishAiExplain(target: ExplainTarget) {
+        const command: AsbPlayerCommand<AiExplainMessage> = {
+            sender: 'asbplayerv2',
+            message: { command: 'ai-explain', target },
         };
         window.postMessage(command);
     }

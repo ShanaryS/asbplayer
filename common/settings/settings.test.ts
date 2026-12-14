@@ -104,12 +104,14 @@ it('activates word filters only through selected statuses or states, independent
 describe('effectiveSubtitleListCustomization', () => {
     const configured = {
         showSubtitleListMiningButton: false,
+        showSubtitleListAiButton: false,
         subtitleListTimestampDisplay: SubtitleListTimestampDisplay.startAndEnd,
     };
 
     it('uses the configured values when customization is supported', () => {
         expect(effectiveSubtitleListCustomization(configured, true)).toEqual({
             showMiningButton: false,
+            showAiButton: false,
             timestampDisplay: SubtitleListTimestampDisplay.startAndEnd,
         });
     });
@@ -117,6 +119,7 @@ describe('effectiveSubtitleListCustomization', () => {
     it('uses legacy defaults when customization is not supported', () => {
         expect(effectiveSubtitleListCustomization(configured, false)).toEqual({
             showMiningButton: true,
+            showAiButton: true,
             timestampDisplay: SubtitleListTimestampDisplay.start,
         });
     });

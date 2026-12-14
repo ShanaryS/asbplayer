@@ -5,6 +5,7 @@
         "close": "Close",
         "copy": "Copy",
         "delete": "Delete",
+        "message": "Message",
         "save": "Save",
         "preview": "Preview",
         "downloadAudio": "Download Audio",
@@ -21,6 +22,8 @@
         "openApp": "App",
         "openSidePanel": "Side Panel",
         "mine": "Mine",
+        "send": "Send",
+        "stop": "Stop",
         "updateLastCard": "Update Last Card",
         "startRecording": "Start Recording",
         "stopRecording": "Stop Recording",
@@ -530,6 +533,7 @@
         "subtitleAlignmentBottom": "Bottom",
         "subtitleAlignmentTop": "Top",
         "showSubtitleListMiningButton": "Show mining button in subtitle list",
+        "showSubtitleListAiButton": "Show AI button in subtitle list",
         "subtitleListTimestamps": "Subtitle list timestamps",
         "subtitleAboveThumbnail": "Subtitle above thumbnail",
         "thumbnailPreview": "Show preview thumbnails",
@@ -906,9 +910,20 @@
         "warning": "Once approved, extension <0>{{id}}</0> will be able to control asbplayer. Only approve if you recognize it."
     },
     "ai": {
+        "explainLine": "Explain with AI",
         "notice": "AI features use your browser's built-in model, which runs on this device. The browser chooses the model, so speed and quality vary.",
         "download": "Download AI models",
         "unavailable": "Built-in AI is not available in this browser.",
-        "failed": "The AI request failed: {{message}}"
+        "failed": "The AI request failed: {{message}}",
+        "chat": {
+            "intro": "Ask about what you are watching, or practice by writing in the language you are learning. To have a subtitle line explained, use the AI button next to it.",
+            "newConversation": "New conversation",
+            "explainLabel": "Explain: {{line}}",
+            "compact": "Compact",
+            "autoCompact": "Auto-compact",
+            "contextUsage": "{{percent}}% of the context used",
+            "summarized": "Earlier messages summarized",
+            "full": "This message does not fit in the conversation."
+        }
     }
 }

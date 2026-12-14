@@ -370,6 +370,7 @@ export const settingsSchema = z
         themeType: z.enum(themeTypes),
         videoSubtitleSplitBehavior: z.enum(VideoSubtitleSplitBehavior),
         showSubtitleListMiningButton: z.boolean(),
+        showSubtitleListAiButton: z.boolean(),
         subtitleListTimestampDisplay: z.enum(SubtitleListTimestampDisplay),
         copyToClipboardOnMine: z.boolean(),
         updateLastCardForSameSubtitle: z.boolean(),

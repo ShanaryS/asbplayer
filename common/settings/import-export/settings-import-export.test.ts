@@ -765,6 +765,7 @@ it('validates exported settings', () => {
         themeType: 'dark',
         videoSubtitleSplitBehavior: VideoSubtitleSplitBehavior.rememberSplitPosition,
         showSubtitleListMiningButton: true,
+        showSubtitleListAiButton: true,
         subtitleListTimestampDisplay: 'startAndEnd',
         copyToClipboardOnMine: false,
         lastPlaybackPositions: [{ fileName: 'example.mp4', position: 1200 }],

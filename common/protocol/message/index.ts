@@ -33,6 +33,7 @@ import type {
     IndexedSubtitleModel,
     AudioErrorCode,
 } from '@project/common/model';
+import type { ExplainTarget } from '@project/common/ai/features/explain';
 import type { AiHostMessage, AiOperation } from '@project/common/ai/remote-ai-client';
 import type { AsbPlayerToVideoCommandV2 } from '@project/common/protocol/command';
 import type { LogLine, LogSnapshot } from '@project/common/util/log-utils';
@@ -900,6 +901,31 @@ export interface ToggleSidePanelMessage extends Message {
 export interface OpenSidePanelLocationMessage extends Message {
     readonly command: 'open-side-panel-location';
     readonly location: SidePanelLocation;
+}
+
+/** What the app plays, which the AI features need when they open in the side panel instead of the app. */
+export interface AiContextMessage extends Message {
+    readonly command: 'ai-context';
+    readonly title?: string;
+}
+
+/** Asks the side panel to explain a subtitle line the learner chose in the app. */
+export interface AiExplainMessage extends Message {
+    readonly command: 'ai-explain';
+    readonly target: ExplainTarget;
+}
+
+/**
+ * Asks the app for its AI context, and for an explain request it made just before the side panel opened. The app
+ * sends its context again whenever it changes, until released.
+ */
+export interface RequestAiContextMessage extends Message {
+    readonly command: 'request-ai-context';
+}
+
+/** Tells the app that no side panel shows its AI features any more, so it stops sending its AI context. */
+export interface ReleaseAiContextMessage extends Message {
+    readonly command: 'release-ai-context';
 }
 
 /**

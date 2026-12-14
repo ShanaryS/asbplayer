@@ -53,20 +53,27 @@ export enum SubtitleListTimestampDisplay {
 
 export interface SubtitleListCustomization {
     readonly showMiningButton: boolean;
+    /** Whether lines offer AI explanations, where AI can explain them. */
+    readonly showAiButton: boolean;
     readonly timestampDisplay: SubtitleListTimestampDisplay;
 }
 
 export const effectiveSubtitleListCustomization = (
-    settings: Pick<MiscSettings, 'showSubtitleListMiningButton' | 'subtitleListTimestampDisplay'>,
+    settings: Pick<
+        MiscSettings,
+        'showSubtitleListMiningButton' | 'showSubtitleListAiButton' | 'subtitleListTimestampDisplay'
+    >,
     supported: boolean
 ): SubtitleListCustomization =>
     supported
         ? {
               showMiningButton: settings.showSubtitleListMiningButton,
+              showAiButton: settings.showSubtitleListAiButton,
               timestampDisplay: settings.subtitleListTimestampDisplay,
           }
         : {
               showMiningButton: true,
+              showAiButton: true,
               timestampDisplay: SubtitleListTimestampDisplay.start,
           };
 
@@ -91,6 +98,7 @@ export interface MiscSettings {
     readonly themeType: ThemeType;
     readonly videoSubtitleSplitBehavior: VideoSubtitleSplitBehavior;
     readonly showSubtitleListMiningButton: boolean;
+    readonly showSubtitleListAiButton: boolean;
     readonly subtitleListTimestampDisplay: SubtitleListTimestampDisplay;
     readonly copyToClipboardOnMine: boolean;
     readonly autoPausePreference: AutoPausePreference;

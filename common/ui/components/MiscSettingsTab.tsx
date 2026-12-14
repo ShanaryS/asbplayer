@@ -88,6 +88,7 @@ const MiscSettingTab: React.FC<Props> = ({
         themeType,
         videoSubtitleSplitBehavior,
         showSubtitleListMiningButton,
+        showSubtitleListAiButton,
         subtitleListTimestampDisplay,
         language,
         rememberSubtitleOffset,
@@ -287,6 +288,18 @@ const MiscSettingTab: React.FC<Props> = ({
                                 />
                             }
                             label={t('settings.showSubtitleListMiningButton')}
+                            labelPlacement="start"
+                        />
+                        <SwitchLabelWithHoverEffect
+                            control={
+                                <Switch
+                                    checked={showSubtitleListAiButton}
+                                    onChange={(event) =>
+                                        onSettingChanged('showSubtitleListAiButton', event.target.checked)
+                                    }
+                                />
+                            }
+                            label={t('settings.showSubtitleListAiButton')}
                             labelPlacement="start"
                         />
                         <FormControl>

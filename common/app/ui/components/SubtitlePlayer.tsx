@@ -60,6 +60,7 @@ import { showTokenCollectionFeedback } from '@project/common/annotations/dom-tok
 import type { KeyBinder } from '@project/common/key-binder';
 import { useRecipeKeyBindings } from '@project/common/ui/hooks/use-recipe-key-bindings';
 import SubtitleTextImage from '@project/common/ui/components/SubtitleTextImage';
+import AiIcon from '@project/common/ui/components/ai/AiIcon';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import CloseIcon from '@mui/icons-material/Close';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
@@ -202,6 +203,8 @@ interface SubtitleRowContext {
     currentSubtitleIndexes: ReadonlySet<number>;
     onClickSubtitle: (index: number) => void;
     onCopySubtitle: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>, index: number) => void;
+    /** Undefined when the list does not offer AI explanations. */
+    onExplainSubtitle?: (subtitle: DisplaySubtitleModel) => void;
     onMouseOver: (e: React.MouseEvent) => void;
     onMouseOut: (e: React.MouseEvent) => void;
     lastScrollTimestampRef: React.MutableRefObject<number>;
@@ -394,6 +397,8 @@ interface SubtitleRowCellsProps {
     tokenAnnotationConfig?: TokenAnnotationConfig;
     rendered?: RenderedRichText;
     onCopySubtitle: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>, index: number) => void;
+    /** Undefined when the list does not offer AI explanations. */
+    onExplainSubtitle?: (subtitle: DisplaySubtitleModel) => void;
     onMouseOver: (e: React.MouseEvent) => void;
     onMouseOut: (e: React.MouseEvent) => void;
 }
@@ -410,6 +415,7 @@ const SubtitleRowCells = React.memo(function SubtitleRowCells({
     tokenAnnotationConfig,
     rendered,
     onCopySubtitle,
+    onExplainSubtitle,
     onMouseOver,
     onMouseOut,
 }: SubtitleRowCellsProps) {
@@ -440,6 +446,23 @@ const SubtitleRowCells = React.memo(function SubtitleRowCells({
     return (
         <>
             <TableCell className={className}>{content}</TableCell>
+            {onExplainSubtitle && !subtitle.textImage && (
+                <TableCell className={classes.copyButton}>
+                    <Tooltip title={t('ai.explainLine')}>
+                        <IconButton
+                            disabled={selectionState !== undefined}
+                            onClick={(e) => {
+                                // The row seeks and plays on click, which would move on from the line to explain.
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onExplainSubtitle(subtitle);
+                            }}
+                        >
+                            <AiIcon fontSize={compressed ? 'small' : 'medium'} />
+                        </IconButton>
+                    </Tooltip>
+                </TableCell>
+            )}
             {showCopyButton && (
                 <TableCell className={classes.copyButton}>
                     <IconButton disabled={selectionState !== undefined} onClick={(e) => onCopySubtitle(e, index)}>
@@ -491,6 +514,7 @@ const renderSubtitleRow = (index: number, subtitle: DisplaySubtitleModel, contex
             context.dictionaryTracks
         )}
         onCopySubtitle={context.onCopySubtitle}
+        onExplainSubtitle={context.onExplainSubtitle}
         onMouseOver={context.onMouseOver}
         onMouseOut={context.onMouseOut}
     />
@@ -740,6 +764,7 @@ interface SubtitlePlayerProps {
         forceCapture?: ForceCaptureKind[]
     ) => void;
     onOffsetChange: (offset: number) => void;
+    onExplainSubtitle?: (subtitle: DisplaySubtitleModel) => void;
     onToggleSubtitleTrack: (track: number) => void;
     onMarkTokenStatus: (token: string, track: number, status: TokenStatus) => void;
     onToggleTokenIgnored: (token: string, track: number) => void;
@@ -784,6 +809,7 @@ export default function SubtitlePlayer({
     onSeek,
     onCopy,
     onOffsetChange,
+    onExplainSubtitle,
     onToggleSubtitleTrack,
     onMarkTokenStatus,
     onToggleTokenIgnored,
@@ -1633,6 +1659,7 @@ export default function SubtitlePlayer({
             currentSubtitleIndexes,
             onClickSubtitle: handleClick,
             onCopySubtitle: handleCopy,
+            onExplainSubtitle: subtitleListCustomization.showAiButton ? onExplainSubtitle : undefined,
             onMouseOver,
             onMouseOut,
             lastScrollTimestampRef,
@@ -1642,6 +1669,7 @@ export default function SubtitlePlayer({
             compressed,
             showCopyButton,
             subtitleListCustomization.showMiningButton,
+            subtitleListCustomization.showAiButton,
             subtitleListCustomization.timestampDisplay,
             disabledSubtitleTracks,
             playbackSettings.dictionaryTracks,
@@ -1650,6 +1678,7 @@ export default function SubtitlePlayer({
             currentSubtitleIndexes,
             handleClick,
             handleCopy,
+            onExplainSubtitle,
             onMouseOver,
             onMouseOut,
         ]

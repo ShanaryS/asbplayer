@@ -533,6 +533,7 @@
         "allSubtitleTracks": "全部",
         "subtitleTrackChoice": "軌道 {{trackNumber}}",
         "subtitleTrackSelectorHelper": "同時修改所有軌道的設定；已為單一軌道個別設定的項目不會在此顯示。",
+        "settingDiffers": "Setting differs",
         "subtitleBlurDescription": "透過模糊處理隱藏選取的字幕軌，滑鼠懸停時可取消模糊。",
         "tabName": "分頁名稱",
         "subtitleRegexFilter": "字幕正規表示式篩選器",

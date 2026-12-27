@@ -533,6 +533,7 @@
         "allSubtitleTracks": "全部",
         "subtitleTrackChoice": "轨道 {{trackNumber}}",
         "subtitleTrackSelectorHelper": "同时修改所有轨道的设置；已为单个轨道单独配置的项不会在此显示。",
+        "settingDiffers": "Setting differs",
         "subtitleBlurDescription": "通过模糊处理隐藏选中的字幕轨道，鼠标悬停时可取消模糊。",
         "tabName": "标签页名称",
         "subtitleRegexFilter": "字幕正则过滤器",

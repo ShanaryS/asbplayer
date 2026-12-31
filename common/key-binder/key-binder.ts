@@ -136,6 +136,11 @@ export interface KeyBinder {
         disabledGetter: () => boolean,
         capture?: boolean
     ): () => void;
+    bindToggleBlurOverlay(
+        onToggleBlurOverlay: (event: KeyboardEvent) => void,
+        disabledGetter: () => boolean,
+        capture?: boolean
+    ): () => void;
     bindAdjustVideoAppearance(
         onAdjustVideoAppearance: (event: KeyboardEvent, adjustment: VideoAppearanceAdjustment) => void,
         disabledGetter: () => boolean,
@@ -920,6 +925,28 @@ export class DefaultKeyBinder implements KeyBinder {
                 unbindHandler();
             }
         };
+    }
+
+    bindToggleBlurOverlay(
+        onToggleBlurOverlay: (event: KeyboardEvent) => void,
+        disabledGetter: () => boolean,
+        capture = false
+    ) {
+        const shortcut = this.keyBindSet.toggleBlurOverlay.keys;
+
+        if (!shortcut) {
+            return () => {};
+        }
+
+        const handler = (event: KeyboardEvent) => {
+            if (disabledGetter()) {
+                return false;
+            }
+
+            onToggleBlurOverlay(event);
+            return true;
+        };
+        return this._bind(shortcut, capture, handler);
     }
 
     bindAdjustVideoAppearance(

@@ -9,6 +9,8 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
+import BlurOffIcon from '@mui/icons-material/BlurOff';
+import BlurOnIcon from '@mui/icons-material/BlurOn';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import LabelOutlinedIcon from '@mui/icons-material/LabelOutlined';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
@@ -126,6 +128,7 @@ interface Props {
     onPlayModeSelected: (playMode: PlayMode) => void;
     onSeek: (timestamp: number) => void;
     onToggleSubtitles: () => void;
+    onToggleBlurOverlay?: () => void;
     subtitleTracks?: readonly MobileSubtitleTrackItem[];
     onToggleSubtitleTrack?: (track: number) => void;
     selectedToken?: TouchSelectedToken | null;
@@ -161,6 +164,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
         onPlayModeSelected,
         onSeek,
         onToggleSubtitles,
+        onToggleBlurOverlay,
         subtitleTracks,
         onToggleSubtitleTrack,
         selectedToken,
@@ -493,6 +497,7 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
     const showRecordIcon = model.emptySubtitleTrack && model.recordingEnabled;
     const mineLabel = miningButtonTooltip(model);
     const toggleSubtitlesLabel = t('binds.toggleSubtitles');
+    const blurOverlayLabel = model.blurOverlayVisible ? t('controls.hideBlurOverlay') : t('controls.showBlurOverlay');
     const captureMenuAnchorEl = activeMenu?.kind === 'capture' ? activeMenu.anchorEl : null;
     const tracksMenuAnchorEl = activeMenu?.kind === 'tracks' ? activeMenu.anchorEl : null;
     const tokenMenuAnchorEl = activeMenu?.kind === 'token' ? activeMenu.anchorEl : null;
@@ -639,6 +644,19 @@ const MobileVideoOverlay = React.forwardRef<HTMLDivElement, Props>(function Mobi
                                 ))}
                             </Menu>
                         )}
+                    </Grid>
+                )}
+                {!model.emptySubtitleTrack && !model.recording && onToggleBlurOverlay && (
+                    <Grid item>
+                        <Tooltip {...defaultTooltipProps} title={blurOverlayLabel}>
+                            <IconButton aria-label={blurOverlayLabel} onClick={onToggleBlurOverlay}>
+                                {model.blurOverlayVisible ? (
+                                    <BlurOnIcon className={classes.button} />
+                                ) : (
+                                    <BlurOffIcon className={classes.inactiveButton} />
+                                )}
+                            </IconButton>
+                        </Tooltip>
                     </Grid>
                 )}
                 {!model.emptySubtitleTrack && (

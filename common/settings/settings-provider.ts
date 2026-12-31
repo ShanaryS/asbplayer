@@ -150,6 +150,7 @@ export const defaultSettings: AsbplayerSettings = {
         unblurAsbplayerTrack1: { keys: 'B+1' },
         unblurAsbplayerTrack2: { keys: 'B+2' },
         unblurAsbplayerTrack3: { keys: 'B+3' },
+        toggleBlurOverlay: { keys: 'B+M' },
         zoomInVideo: { keys: 'V+=' },
         zoomOutVideo: { keys: 'V+-' },
         panVideoLeft: { keys: 'V+left' },

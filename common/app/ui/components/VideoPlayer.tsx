@@ -134,7 +134,7 @@ import { useFullscreen } from '@project/common/app/ui/hooks/use-fullscreen';
 import { isVideoInPictureInPicture, usePictureInPicture } from '@project/common/app/ui/hooks/use-picture-in-picture';
 import MobileVideoOverlay from '@project/common/ui/components/MobileVideoOverlay';
 import { useTouchSelectedToken } from '@project/common/app/ui/hooks/use-touch-selected-token';
-import BlurOverlay from '@project/common/app/ui/components/BlurOverlay';
+import { useBlurMaskController } from '@project/common/app/ui/hooks/use-blur-mask-controller';
 import type { VideoAppearanceStore } from '@project/common/video-appearance/video-appearance-controller';
 import { useVideoAppearanceController } from '@project/common/app/ui/hooks/use-video-appearance-controller';
 import { iosStatusBarClearanceTop } from '@project/common/ui/components/PanelDialog';
@@ -782,8 +782,6 @@ export default function VideoPlayer({
     const [trackCount, setTrackCount] = useState<number>(0);
     const [, forceRender] = useState<any>();
     const [mineIntervalStartTimestamp, setMineIntervalStartTimestamp] = useState<number>();
-    const [blurOverlayVisible, setBlurOverlayVisible] = useState<boolean>(false);
-    const handleBlurOverlayToggle = useCallback(() => setBlurOverlayVisible((v) => !v), []);
     const [bottomControlsHeight, setBottomControlsHeight] = useState<number>(0);
     const thumbnailsRef = useRef<Map<number, string>>(new Map()); // cache thumbnails, in intervals of 5s
     const isGeneratingRef = useRef(false); // avoid subsequent calls to generate thumbnail while generating one
@@ -811,6 +809,12 @@ export default function VideoPlayer({
         storedAppearance: settings.videoAppearance,
         store: videoAppearanceStore,
     });
+    const { controller: blurMaskController, visible: blurOverlayVisible } = useBlurMaskController({
+        video,
+        parentRef: containerRef,
+        appearance: videoAppearance,
+    });
+    const handleBlurOverlayToggle = useCallback(() => blurMaskController?.toggle(), [blurMaskController]);
 
     useEffect(() => {
         setSubtitleAlignments(allSubtitleAlignments(subtitleSettings));
@@ -1911,6 +1915,16 @@ export default function VideoPlayer({
     }, [keyBinder, subtitleSettings, trackCount, onSettingsChanged, hasSubtitles]);
 
     useEffect(() => {
+        return keyBinder.bindToggleBlurOverlay(
+            (event) => {
+                event.preventDefault();
+                handleBlurOverlayToggle();
+            },
+            () => false
+        );
+    }, [keyBinder, handleBlurOverlayToggle]);
+
+    useEffect(() => {
         if (!videoAppearanceController) return;
         return keyBinder.bindAdjustVideoAppearance(
             (event, adjustment) => {
@@ -2784,6 +2798,7 @@ export default function VideoPlayer({
             postMineAction: settings.clickToMineDefaultAction,
             subtitleDisplaying: showSubtitles.length > 0,
             subtitlesAreVisible: displaySubtitles,
+            blurOverlayVisible,
             playModes: Array.from(playModes),
             themeType: settings.themeType,
         };
@@ -2958,10 +2973,6 @@ export default function VideoPlayer({
             )}
             {/* this audio replaces the video's own audio track when the browser can't decode it */}
             {externalAudioInUse && <audio preload="auto" style={{ display: 'none' }} ref={externalAudioRefCallback} />}
-            {/* Optional blur mask overlay; constrained to the video bounds within the player container */}
-            {blurOverlayVisible && (
-                <BlurOverlay anchorRef={containerRef} containerRef={videoRef} videoAppearance={videoAppearance} />
-            )}
             {/* this video is for getting the seek preview below */}
             {settings.thumbnailPreview && canPreviewThumbnails && (
                 <video

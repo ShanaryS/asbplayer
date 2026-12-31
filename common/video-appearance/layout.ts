@@ -53,12 +53,7 @@ export const fittedPictureSize = (box: Size, videoWidth: number, videoHeight: nu
  * The area within a video element's box, in the box's coordinates, where the picture is visible. That excludes the
  * bars left by fitting the video inside the box and anything cropped by filling it or by zoom.
  */
-export const renderedVideoRect = (
-    box: Rect,
-    videoWidth: number,
-    videoHeight: number,
-    appearance: VideoAppearance
-): Rect => {
+const renderedVideoRect = (box: Rect, videoWidth: number, videoHeight: number, appearance: VideoAppearance): Rect => {
     const positionX = appearance.positionX / 100;
     const positionY = appearance.positionY / 100;
     const { width, height } = fittedPictureSize(box, videoWidth, videoHeight, appearance.fit);
@@ -86,6 +81,10 @@ export const renderedVideoRect = (
         height: Math.max(0, bottom - top),
     };
 };
+
+/** The part of the viewport where a video element's picture is visible. */
+export const visiblePictureRect = (video: HTMLVideoElement, appearance: VideoAppearance): Rect =>
+    renderedVideoRect(visibleElementRect(video), video.videoWidth, video.videoHeight, appearance);
 
 /**
  * Places a fixed-position element at viewport coordinates (left, top). An ancestor with a transform or filter places

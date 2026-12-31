@@ -152,6 +152,7 @@ import type { PageBindingBehavior } from '@project/extension/src/services/bindin
 import { mediaSourceIdentity } from '@project/extension/src/pages/util';
 import { isFirefoxBuild } from '@project/extension/src/services/build-flags';
 import { send, request } from '@project/extension/src/services/messaging';
+import { BlurMaskController } from '@project/common/ui/blur-mask-controller';
 import { VideoAppearanceController } from '@project/common/video-appearance/video-appearance-controller';
 import { PageVideoAppearanceStore } from '@project/extension/src/services/page-video-appearance-store';
 import type { VideoAppearanceSource } from '@project/extension/src/services/page-video-appearance-store';
@@ -253,6 +254,7 @@ export default class Binding {
     readonly mobileVideoOverlayController: MobileVideoOverlayController;
     readonly mobileGestureController: MobileGestureController;
     readonly videoAppearanceController: VideoAppearanceController;
+    readonly blurMaskController: BlurMaskController;
     private readonly _videoAppearanceStore: PageVideoAppearanceStore;
     private _stopObservingVideoAppearance?: () => void;
     readonly keyBindings: KeyBindings;
@@ -340,16 +342,23 @@ export default class Binding {
                 send(command);
             },
         });
+        // Joining the subtitles keeps overlays stacked with them, and a fullscreen element keeps them in sight
+        const overlayParent = () => this.subtitleController.subtitlesParentElement ?? fullscreenAncestor(video);
         this.videoAppearanceController = new VideoAppearanceController(video as HTMLVideoElement, {
             store: this._videoAppearanceStore,
-            // Joining the subtitles keeps overlays in sight during fullscreen playback on streaming sites
-            parent: () => this.subtitleController.subtitlesParentElement ?? fullscreenAncestor(video),
+            parent: overlayParent,
             zIndex: 2147483647, // Above asbplayer's subtitles so the transient magnification badge stays legible
             topOverlays: () =>
                 Array.from(document.querySelectorAll(topOverlaySelector))
                     .map(visibleOverlayRect)
                     .filter((rect): rect is Rect => rect !== undefined),
-            onAppearanceChange: () => {},
+            onAppearanceChange: () => this.blurMaskController.layout(),
+        });
+        this.blurMaskController = new BlurMaskController(video as HTMLVideoElement, {
+            appearance: () => this.videoAppearanceController.appearance,
+            parent: overlayParent,
+            zIndex: 2147483645, // Below asbplayer's subtitles, so that the mask blurs only the video beneath them
+            onVisibleChange: () => void this.mobileVideoOverlayController.updateModel(),
         });
         this._disablePauseOnHover = false;
         this.hoveredToken = new HoveredToken();
@@ -485,6 +494,7 @@ export default class Binding {
     private _updateVideoAdjustments() {
         const subtitlesLoaded = this.subtitleController.subtitles.length > 0;
         this.videoAppearanceController.setEnabled(subtitlesLoaded);
+        if (!subtitlesLoaded) this.blurMaskController.hide();
     }
 
     adjustPlaybackRate(delta: number): void {
@@ -1681,6 +1691,7 @@ export default class Binding {
         this._stopObservingVideoAppearance?.();
         this._stopObservingVideoAppearance = undefined;
         this.videoAppearanceController.unbind();
+        this.blurMaskController.hide();
         this.subscribed = false;
 
         this._notifyVideoDisappeared(this._registeredVideoSrc);
@@ -1915,6 +1926,7 @@ export default class Binding {
             this.subtitleController.forceHideSubtitles = true;
             this.mobileVideoOverlayController.forceHide = true;
             this.videoAppearanceController.setForceHide(true);
+            this.blurMaskController.setForceHide(true);
             await this.controlsController.hide();
         }
     }
@@ -1924,6 +1936,7 @@ export default class Binding {
         this.subtitleController.forceHideSubtitles = false;
         this.mobileVideoOverlayController.forceHide = false;
         this.videoAppearanceController.setForceHide(false);
+        this.blurMaskController.setForceHide(false);
     }
 
     private _resetRecordingState() {

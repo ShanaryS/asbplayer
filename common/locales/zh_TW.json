@@ -161,6 +161,7 @@
         "toggleAsbplayerSubtitleTracks": "在 asbplayer 中顯示/隱藏字幕軌",
         "toggleAsbplayerBlurTrack": "在 asbplayer 中切換字幕軌 {{trackNumber}} 的模糊效果",
         "unblurAsbplayerTrack": "在 asbplayer 中取消字幕軌 {{trackNumber}} 的模糊效果",
+        "toggleBlurOverlay": "Toggle blur overlay",
         "zoomInVideo": "Zoom video in",
         "zoomOutVideo": "Zoom video out",
         "panVideoLeft": "Pan video left",

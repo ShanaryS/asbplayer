@@ -210,6 +210,7 @@ Keyboard shortcuts can be used to access most of asbplayer's features.
 | Unblur subtitle track 1 in asbplayer | B + 1            |
 | Unblur subtitle track 2 in asbplayer | B + 2            |
 | Unblur subtitle track 3 in asbplayer | B + 3            |
+| Toggle blur overlay                  | B + M            |
 | Move bottom subtitles up             |                  |
 | Move bottom subtitles down           |                  |
 | Move top subtitles up                |                  |

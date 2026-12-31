@@ -14,6 +14,7 @@ import type {
     PlaybackRateToVideoMessage,
     PlayMode,
     PlayModeMessage,
+    ToggleBlurOverlayMessage,
     ToggleSubtitlesMessage,
 } from '@project/common';
 import ThemeProvider from '@mui/material/styles/ThemeProvider';
@@ -197,6 +198,21 @@ const MobileVideoOverlayUi = () => {
         send(command);
     }, [location]);
 
+    const handleToggleBlurOverlay = useCallback(() => {
+        if (!location) {
+            return;
+        }
+
+        const command: MobileOverlayToVideoCommand<ToggleBlurOverlayMessage> = {
+            sender: 'asbplayer-mobile-overlay-to-video',
+            message: {
+                command: 'toggle-blur-overlay',
+            },
+            src: location.src,
+        };
+        send(command);
+    }, [location]);
+
     useEffect(() => {
         const scrollListener = () => {
             if (!location) {
@@ -275,6 +291,7 @@ const MobileVideoOverlayUi = () => {
                     onRecipeSelected={(activeRecipeId) => onSettingsChanged({ activeRecipeId })}
                     onPlayModeSelected={handlePlayModeSelected}
                     onToggleSubtitles={handleToggleSubtitles}
+                    onToggleBlurOverlay={handleToggleBlurOverlay}
                     onPlayModeSelectorOpened={handlePlayModeSelectorOpened}
                     onPlayModeSelectorClosed={handlePlayModeSelectorClosed}
                 />

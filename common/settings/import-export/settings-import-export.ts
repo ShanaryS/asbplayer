@@ -300,6 +300,7 @@ export const settingsSchema = z
             unblurAsbplayerTrack1: keyBindSchema,
             unblurAsbplayerTrack2: keyBindSchema,
             unblurAsbplayerTrack3: keyBindSchema,
+            toggleBlurOverlay: keyBindSchema,
             zoomInVideo: keyBindSchema,
             zoomOutVideo: keyBindSchema,
             panVideoLeft: keyBindSchema,

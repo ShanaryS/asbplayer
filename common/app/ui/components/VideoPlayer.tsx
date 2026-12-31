@@ -38,9 +38,7 @@ import {
     SubtitleVisibility,
 } from '@project/common/settings';
 import type {
-    MiscSettings,
     SubtitleSettings,
-    AnkiSettings,
     AsbplayerSettings,
     SubtitleAlignment,
     DictionaryTrack,
@@ -694,15 +692,13 @@ export default function VideoPlayer({
     subtitlesRef.current = subtitles;
     const [showSubtitles, setShowSubtitles] = useState<IndexedSubtitleModel[]>([]);
     const [invisibleSubtitles, setInvisibleSubtitles] = useState<IndexedSubtitleModel[]>([]);
-    const [miscSettings, setMiscSettings] = useState<MiscSettings>(settings);
-    const playbackSettings = useMemo(() => {
-        const baseSettings = { ...settings, ...miscSettings };
-        return hasSubtitles ? settingsWithActiveRecipe(baseSettings) : baseSettings;
-    }, [settings, miscSettings, hasSubtitles]);
-    const miscSettingsRef = useRef(miscSettings);
-    miscSettingsRef.current = miscSettings;
+    const playbackSettings = useMemo(
+        () => (hasSubtitles ? settingsWithActiveRecipe(settings) : settings),
+        [settings, hasSubtitles]
+    );
+    const settingsRef = useRef(settings);
+    settingsRef.current = settings;
     const [subtitleSettings, setSubtitleSettings] = useState<SubtitleSettings>(settings);
-    const [ankiSettings, setAnkiSettings] = useState<AnkiSettings>(settings);
     const playbackPreferences = usePlaybackPreferences();
     const [displaySubtitles, setDisplaySubtitles] = useState(playbackPreferences.displaySubtitles);
     const [disabledSubtitleTracks, setDisabledSubtitleTracks] = useState<{ [index: number]: boolean }>({});
@@ -791,9 +787,7 @@ export default function VideoPlayer({
     const isGeneratingRef = useRef(false); // avoid subsequent calls to generate thumbnail while generating one
 
     useEffect(() => {
-        setMiscSettings(settings);
         setSubtitleSettings(settings);
-        setAnkiSettings(settings);
     }, [settings]);
 
     useEffect(() => {
@@ -802,14 +796,14 @@ export default function VideoPlayer({
         setTopSubtitlePositionOffset(subtitleSettings.topSubtitlePositionOffset);
     }, [subtitleSettings]);
 
-    const keyBinder = useAppKeyBinder(miscSettings.keyBindSet, extension);
-    useRecipeKeyBindings(keyBinder, miscSettings, onSettingsChanged, false, subtitles);
+    const keyBinder = useAppKeyBinder(settings.keyBindSet, extension);
+    useRecipeKeyBindings(keyBinder, settings, onSettingsChanged, false, subtitles);
 
     useEffect(() => {
-        if (i18n.language !== miscSettings.language) {
-            void i18n.changeLanguage(miscSettings.language);
+        if (i18n.language !== settings.language) {
+            void i18n.changeLanguage(settings.language);
         }
-    }, [miscSettings]);
+    }, [settings.language]);
 
     const updatePlayerState = useCallback(() => {
         const video = videoRef.current;
@@ -1269,8 +1263,8 @@ export default function VideoPlayer({
     useEffect(() => {
         const playbackEngine = playbackEngineRef.current;
         if (!playerChannelSubscribed || !playbackEngine) return;
-        playbackEngine.settingsChanged({ ...settings, ...miscSettings });
-    }, [miscSettings, playerChannelSubscribed, settings, video]);
+        playbackEngine.settingsChanged(settings);
+    }, [playerChannelSubscribed, settings, video]);
 
     useEffect(() => {
         const playbackEngine = playbackEngineRef.current;
@@ -1398,9 +1392,6 @@ export default function VideoPlayer({
         playerChannel.onHideSubtitlePlayerToggle((hidden) => setSubtitlePlayerHidden(hidden));
         playerChannel.onAppBarToggle((hidden) => setAppBarHidden(hidden));
         playerChannel.onFullscreenToggle((fullscreen) => requestFullscreen(fullscreen));
-        playerChannel.onSubtitleSettings(setSubtitleSettings);
-        playerChannel.onMiscSettings(setMiscSettings);
-        playerChannel.onAnkiSettings(setAnkiSettings);
         playerChannel.onOffset((offset) => {
             const playbackEngine = playbackEngineRef.current;
             if (!playbackEngine) return;
@@ -1543,7 +1534,7 @@ export default function VideoPlayer({
         title: videoFileName,
         fallbackArtworkUrl: artworkUrl,
         durationMs: lengthMs,
-        seekIntervalSeconds: miscSettings.seekDuration,
+        seekIntervalSeconds: settings.seekDuration,
         onPlay: handlePlay,
         onPause: handlePause,
         onSeek: handleSeekByTimestamp,
@@ -1659,10 +1650,10 @@ export default function VideoPlayer({
         const autoCopySubtitleIndexes = new Set(autoCopySubtitles.map((subtitle) => subtitle.index));
         if (!setsEqual(autoCopySubtitleIndexes, autoCopySubtitleIndexesRef.current)) {
             autoCopySubtitleIndexesRef.current = autoCopySubtitleIndexes;
-            if (autoCopySubtitles.length && miscSettingsRef.current.autoCopyCurrentSubtitle && popOut) {
+            if (autoCopySubtitles.length && settingsRef.current.autoCopyCurrentSubtitle && popOut) {
                 autoCopySubtitleText(
                     autoCopySubtitles,
-                    miscSettingsRef.current.autoCopyableTracks,
+                    settingsRef.current.autoCopyableTracks,
                     extension.backgroundClipboardWrite,
                     'app/clipboard'
                 );
@@ -1740,7 +1731,7 @@ export default function VideoPlayer({
             (event, forward) => {
                 event.preventDefault();
                 const timestamp = clock.time({ maxMs: lengthMs });
-                const seekDuration = miscSettings.seekDuration * 1000;
+                const seekDuration = settings.seekDuration * 1000;
 
                 if (forward) {
                     playerChannel.currentTime(Math.min(lengthMs / 1000, (timestamp + seekDuration) / 1000));
@@ -1750,18 +1741,18 @@ export default function VideoPlayer({
             },
             () => !videoRef.current
         );
-    }, [keyBinder, playerChannel, lengthMs, clock, miscSettings]);
+    }, [keyBinder, playerChannel, lengthMs, clock, settings.seekDuration]);
 
     const calculateSurroundingSubtitles = useCallback(
         (index: number) => {
             return surroundingSubtitles(
                 subtitles,
                 index,
-                ankiSettings.surroundingSubtitlesCountRadius,
-                ankiSettings.surroundingSubtitlesTimeRadius
+                settings.surroundingSubtitlesCountRadius,
+                settings.surroundingSubtitlesTimeRadius
             );
         },
-        [subtitles, ankiSettings.surroundingSubtitlesCountRadius, ankiSettings.surroundingSubtitlesTimeRadius]
+        [subtitles, settings.surroundingSubtitlesCountRadius, settings.surroundingSubtitlesTimeRadius]
     );
 
     useEffect(() => {
@@ -1793,14 +1784,12 @@ export default function VideoPlayer({
                 event.preventDefault();
 
                 notifyPlaybackRate(
-                    playbackEngine.adjustPlaybackRate(
-                        increase ? miscSettings.speedChangeStep : -miscSettings.speedChangeStep
-                    )
+                    playbackEngine.adjustPlaybackRate(increase ? settings.speedChangeStep : -settings.speedChangeStep)
                 );
             },
             () => false
         );
-    }, [updatePlaybackRate, keyBinder, miscSettings, notifyPlaybackRate]);
+    }, [updatePlaybackRate, keyBinder, settings.speedChangeStep, notifyPlaybackRate]);
 
     useEffect(() => {
         return keyBinder.bindToggleSubtitles(
@@ -2226,7 +2215,7 @@ export default function VideoPlayer({
 
     useEffect(() => {
         return miningContext.onEvent('stopped-mining', () => {
-            switch (miscSettings.postMiningPlaybackState) {
+            switch (settings.postMiningPlaybackState) {
                 case PostMinePlayback.play:
                     playerChannel.play();
                     break;
@@ -2240,7 +2229,7 @@ export default function VideoPlayer({
                     break;
             }
         });
-    }, [miningContext, wasPlayingOnAnkiDialogRequest, miscSettings, playerChannel]);
+    }, [miningContext, wasPlayingOnAnkiDialogRequest, settings.postMiningPlaybackState, playerChannel]);
 
     useEffect(() => {
         return keyBinder.bindUpdateLastCard(
@@ -2508,7 +2497,7 @@ export default function VideoPlayer({
     }, []);
     const { handleTap: handleDoubleTap, indicator: doubleTapSeekIndicator } = useDoubleTapSeek({
         enabled: isMobile,
-        seekDurationMs: miscSettings.seekDuration * 1000,
+        seekDurationMs: settings.seekDuration * 1000,
         getCurrentTimeMs: getCurrentDoubleTapSeekTimeMs,
         seek: executeDoubleTapSeek,
         onSingleTap: handleClick,
@@ -2877,10 +2866,10 @@ export default function VideoPlayer({
                 onTakeScreenshot={lastMinedRecord ? handleTakeScreenshot : undefined}
                 onOffset={handleOffsetChange}
                 onPlaybackRate={handlePlaybackRateChange}
-                seekDuration={miscSettings.seekDuration}
-                speedChangeStep={miscSettings.speedChangeStep}
-                recipes={hasSubtitles && supportsDictionaryPlayback ? miscSettings.recipes : undefined}
-                activeRecipeId={miscSettings.activeRecipeId}
+                seekDuration={settings.seekDuration}
+                speedChangeStep={settings.speedChangeStep}
+                recipes={hasSubtitles && supportsDictionaryPlayback ? settings.recipes : undefined}
+                activeRecipeId={settings.activeRecipeId}
                 onRecipeSelected={(activeRecipeId) => onSettingsChanged({ activeRecipeId })}
                 onPlayModeSelected={handlePlayMode}
                 onSeek={handleSeekByTimestamp}
@@ -2941,7 +2930,7 @@ export default function VideoPlayer({
             {/* Optional blur mask overlay; constrained to the video bounds within the player container */}
             {blurOverlayVisible && <BlurOverlay anchorRef={containerRef} containerRef={videoRef} />}
             {/* this video is for getting the seek preview below */}
-            {miscSettings.thumbnailPreview && canPreviewThumbnails && (
+            {settings.thumbnailPreview && canPreviewThumbnails && (
                 <video
                     src={videoFile}
                     muted
@@ -3013,8 +3002,8 @@ export default function VideoPlayer({
                 onOffsetChange={handleOffsetChange}
                 onPlaybackRateChange={handlePlaybackRateChange}
                 onPopOutToggle={handlePopOutToggle}
-                recipes={!isMobile && hasSubtitles && supportsDictionaryPlayback ? miscSettings.recipes : undefined}
-                activeRecipeId={miscSettings.activeRecipeId}
+                recipes={!isMobile && hasSubtitles && supportsDictionaryPlayback ? settings.recipes : undefined}
+                activeRecipeId={settings.activeRecipeId}
                 onRecipeSelect={(activeRecipeId) => onSettingsChanged({ activeRecipeId })}
                 onPlayMode={handlePlayMode}
                 onHideSubtitlePlayerToggle={handleHideSubtitlePlayerToggle}

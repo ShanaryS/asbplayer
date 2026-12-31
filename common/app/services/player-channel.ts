@@ -4,7 +4,6 @@ import type {
     RequestTranscodedAudioFromVideoMessage,
     SubtitleSourceToVideoMessage,
     AlertMessage,
-    AnkiSettingsToVideoMessage,
     AppBarToggleMessageToVideoMessage,
     AudioTrackModel,
     AudioTrackSelectedFromVideoMessage,
@@ -22,7 +21,6 @@ import type {
     DurationFromVideoMessage,
     FullscreenToggleMessageToVideoMessage,
     HideSubtitlePlayerToggleToVideoMessage,
-    MiscSettingsToVideoMessage,
     OffsetFromVideoMessage,
     OffsetToVideoMessage,
     PauseFromVideoMessage,
@@ -39,7 +37,6 @@ import type {
     ReadyStateFromVideoMessage,
     ReadyToVideoMessage,
     SubtitleModel,
-    SubtitleSettingsToVideoMessage,
     SubtitlesToVideoMessage,
     SubtitlesUpdatedFromVideoMessage,
     ToggleSubtitleTrackInListFromVideoMessage,
@@ -51,14 +48,7 @@ import type {
 import type { ForceCaptureKind } from '@project/common/external-commands/commands';
 import type { SubtitleSourceUpdate } from '@project/common/subtitle-reader/subtitle-stream';
 import { asbError } from '@project/common/log';
-import type {
-    AnkiSettings,
-    ApplyStrategy,
-    MiscSettings,
-    SubtitleSettings,
-    TokenState,
-    TokenStatus,
-} from '@project/common/settings';
+import type { ApplyStrategy, TokenState, TokenStatus } from '@project/common/settings';
 import type { MediaTimeRange } from '@project/common/playback/media/media';
 
 export default class PlayerChannel {
@@ -89,9 +79,6 @@ export default class PlayerChannel {
     private hideSubtitlePlayerToggleCallbacks: ((hidden: boolean) => void)[];
     private appBarToggleCallbacks: ((hidden: boolean) => void)[];
     private fullscreenToggleCallbacks: ((hidden: boolean) => void)[];
-    private subtitleSettingsCallbacks: ((subtitleSettings: SubtitleSettings) => void)[];
-    private miscSettingsCallbacks: ((miscSettings: MiscSettings) => void)[];
-    private ankiSettingsCallbacks: ((ankiSettings: AnkiSettings) => void)[];
     private alertCallbacks: ((message: string, severity: string) => void)[];
     private copyCallbacks: ((
         postMineAction: PostMineAction,
@@ -123,9 +110,6 @@ export default class PlayerChannel {
         this.hideSubtitlePlayerToggleCallbacks = [];
         this.appBarToggleCallbacks = [];
         this.fullscreenToggleCallbacks = [];
-        this.subtitleSettingsCallbacks = [];
-        this.miscSettingsCallbacks = [];
-        this.ankiSettingsCallbacks = [];
         this.alertCallbacks = [];
         this.copyCallbacks = [];
 
@@ -245,14 +229,6 @@ export default class PlayerChannel {
                     }
                     break;
                 }
-                case 'subtitleSettings': {
-                    const subtitleSettingsMessage = event.data as SubtitleSettingsToVideoMessage;
-
-                    for (const callback of this.subtitleSettingsCallbacks) {
-                        callback(subtitleSettingsMessage.value);
-                    }
-                    break;
-                }
                 case 'playMode': {
                     const playModeMessage = event.data as PlayModeMessage;
                     for (const callback of this.playModeCallbacks) {
@@ -281,22 +257,6 @@ export default class PlayerChannel {
 
                     for (const callback of this.fullscreenToggleCallbacks) {
                         callback(fullscreenToggleMessage.value);
-                    }
-                    break;
-                }
-                case 'ankiSettings': {
-                    const ankiSettingsMessage = event.data as AnkiSettingsToVideoMessage;
-
-                    for (const callback of this.ankiSettingsCallbacks) {
-                        callback(ankiSettingsMessage.value);
-                    }
-                    break;
-                }
-                case 'miscSettings': {
-                    const miscSettingsMessage = event.data as MiscSettingsToVideoMessage;
-
-                    for (const callback of this.miscSettingsCallbacks) {
-                        callback(miscSettingsMessage.value);
                     }
                     break;
                 }
@@ -456,21 +416,6 @@ export default class PlayerChannel {
     onFullscreenToggle(callback: (fullscreen: boolean) => void) {
         this.fullscreenToggleCallbacks.push(callback);
         return () => this._remove(callback, this.fullscreenToggleCallbacks);
-    }
-
-    onSubtitleSettings(callback: (subtitleSettings: SubtitleSettings) => void) {
-        this.subtitleSettingsCallbacks.push(callback);
-        return () => this._remove(callback, this.subtitleSettingsCallbacks);
-    }
-
-    onMiscSettings(callback: (miscSettings: MiscSettings) => void) {
-        this.miscSettingsCallbacks.push(callback);
-        return () => this._remove(callback, this.miscSettingsCallbacks);
-    }
-
-    onAnkiSettings(callback: (ankiSettings: AnkiSettings) => void) {
-        this.ankiSettingsCallbacks.push(callback);
-        return () => this._remove(callback, this.ankiSettingsCallbacks);
     }
 
     onAlert(callback: (message: string, severity: string) => void) {
@@ -667,9 +612,6 @@ export default class PlayerChannel {
             this.hideSubtitlePlayerToggleCallbacks = [];
             this.appBarToggleCallbacks = [];
             this.fullscreenToggleCallbacks = [];
-            this.subtitleSettingsCallbacks = [];
-            this.miscSettingsCallbacks = [];
-            this.ankiSettingsCallbacks = [];
             this.alertCallbacks = [];
             this.copyCallbacks = [];
         }

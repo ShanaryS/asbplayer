@@ -5,6 +5,7 @@ import type { Root } from 'react-dom/client';
 import { ThemeProvider } from '@mui/material/styles';
 import { createTheme } from '@project/common/ui/theme';
 import BlurOverlay from '@project/common/app/ui/components/BlurOverlay';
+import { defaultVideoAppearance } from '@project/common/video-appearance';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -57,7 +58,11 @@ describe('BlurOverlay', () => {
             return (
                 <ThemeProvider theme={theme}>
                     <div ref={boxRef} style={{ position: 'relative', width: 800, height: 600 }}>
-                        <BlurOverlay anchorRef={boxRef} containerRef={boxRef} />
+                        <BlurOverlay
+                            anchorRef={boxRef}
+                            containerRef={boxRef}
+                            videoAppearance={defaultVideoAppearance}
+                        />
                     </div>
                 </ThemeProvider>
             );

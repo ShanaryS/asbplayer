@@ -304,6 +304,7 @@ const Popup = ({
                             extensionSupportsExportCardBind
                             extensionSupportsPageSettings
                             extensionSupportsExtendedPageSettings
+                            extensionSupportsVideoAppearance
                             extensionSupportsDictionary
                             extensionSupportsDictionaryBrowser
                             extensionSupportsDictionaryWaniKani

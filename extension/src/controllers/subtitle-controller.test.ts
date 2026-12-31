@@ -855,4 +855,16 @@ describe('SubtitleController appearance rendering', () => {
         controller.unbind();
         expect(removeCopyListeners()).toBe(2);
     });
+
+    it('returns the top subtitle overlay parent when only top-aligned subtitles are rendered', () => {
+        const controller = controllerForVideo();
+        controller.setSubtitleSettings({ ...defaultSettings, subtitleAlignment: 'top' });
+        controller.subtitles = [makeSubtitle({ index: 0, text: 'Top cue', originalText: 'Top cue' })];
+        controller.playbackStateChanged({ timestampMs: 0, showingSubtitleIndexes: [0], paused: true });
+
+        expect(document.querySelector('.asb-subtitles-container-bottom')).toBeNull();
+        const topContainer = document.querySelector<HTMLElement>('.asb-subtitles-container-top');
+        expect(topContainer).not.toBeNull();
+        expect(controller.subtitlesParentElement).toBe(topContainer!.parentElement);
+    });
 });

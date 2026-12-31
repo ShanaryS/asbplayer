@@ -161,6 +161,12 @@
         "toggleAsbplayerSubtitleTracks": "在 asbplayer 中显示/隐藏字幕轨道",
         "toggleAsbplayerBlurTrack": "在 asbplayer 中切换字幕轨道 {{trackNumber}} 的模糊效果",
         "unblurAsbplayerTrack": "在 asbplayer 中取消字幕轨道 {{trackNumber}} 的模糊效果",
+        "zoomInVideo": "Zoom video in",
+        "zoomOutVideo": "Zoom video out",
+        "panVideoLeft": "Pan video left",
+        "panVideoRight": "Pan video right",
+        "panVideoUp": "Pan video up",
+        "panVideoDown": "Pan video down",
         "toggleAutoPause": "切换自动暂停",
         "toggleCondensedPlayback": "切换紧凑模式",
         "toggleFastForwardPlayback": "切换快进模式",
@@ -771,7 +777,21 @@
         "webSocketInterface": "WebSocket 接口",
         "yomitanHelperText": "Yomitan API 的配置说明见 <0>此处</0>。",
         "seekableTracks": "受播放模式和键盘快捷键影响的字幕轨道",
-        "autoCopyableTracks": "允许自动复制的字幕轨道"
+        "autoCopyableTracks": "允许自动复制的字幕轨道",
+        "video": {
+            "appearance": "Video appearance",
+            "appHelperText": "Applies to videos played in the app. Streaming sites are adjusted individually in the streaming video settings.",
+            "brightness": "Brightness",
+            "contrast": "Contrast",
+            "saturation": "Saturation",
+            "fit": "Scaling",
+            "fitContain": "Fit",
+            "fitCover": "Fill",
+            "fitFill": "Stretch",
+            "zoom": "Zoom",
+            "positionX": "Horizontal position",
+            "positionY": "Vertical position"
+        }
     },
     "statistics": {
         "title": "统计",

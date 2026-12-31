@@ -187,6 +187,7 @@ interface Props {
     extensionSupportsExportCardBind: boolean;
     extensionSupportsPageSettings: boolean;
     extensionSupportsExtendedPageSettings: boolean;
+    extensionSupportsVideoAppearance: boolean;
     extensionSupportsAnimatedImageCapture?: boolean;
     extensionSupportsDictionary: boolean;
     extensionSupportsDictionaryBrowser: boolean;
@@ -255,6 +256,7 @@ export default function SettingsForm({
     extensionSupportsExportCardBind,
     extensionSupportsPageSettings,
     extensionSupportsExtendedPageSettings,
+    extensionSupportsVideoAppearance,
     extensionSupportsAnimatedImageCapture,
     extensionSupportsDictionary,
     extensionSupportsDictionaryBrowser,
@@ -651,6 +653,7 @@ export default function SettingsForm({
                         extensionSupportsOverlay={extensionSupportsOverlay}
                         extensionSupportsPageSettings={extensionSupportsPageSettings}
                         extensionSupportsExtendedPageSettings={extensionSupportsExtendedPageSettings}
+                        extensionSupportsVideoAppearance={extensionSupportsVideoAppearance}
                         extensionSupportsAnimatedImageCapture={extensionSupportsAnimatedImageCapture}
                         pageConfigs={pageConfigs}
                         globalStateProvider={globalStateProvider}

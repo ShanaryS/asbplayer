@@ -13,6 +13,7 @@ import { frameColorScheme, frameColorSchemeClass } from '@project/extension/src/
 import { v4 as uuidv4 } from 'uuid';
 import { PlayMode } from '@project/common';
 import { send, errorReply } from '@project/extension/src/services/messaging';
+import { visibleElementRect } from '@project/common/video-appearance';
 
 const smallScreenVideoHeightThreshold = 300;
 
@@ -299,7 +300,7 @@ export class MobileVideoOverlayController {
 
     private _getFrameParams(): FrameParams {
         const anchor = this._overlay.offsetAnchor === OffsetAnchor.bottom ? 'bottom' : 'top';
-        const videoRect = this._context.video.getBoundingClientRect();
+        const videoRect = visibleElementRect(this._context.video);
         const smallScreen = videoRect.height < smallScreenVideoHeightThreshold;
         const height = smallScreen ? 64 : 108;
         const tooltips = !smallScreen;

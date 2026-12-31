@@ -208,6 +208,10 @@ export default class ChromeExtension {
         window.addEventListener('message', this.windowEventListener);
     }
 
+    get supportsVideoAppearance() {
+        return this.installed && gte(this.version, '1.26.0');
+    }
+
     get supportsExtendedPageSettings() {
         return this.installed && gte(this.version, '1.25.0');
     }

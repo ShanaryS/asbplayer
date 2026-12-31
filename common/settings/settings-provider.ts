@@ -25,6 +25,7 @@ import {
 } from '@project/common/settings/settings-dictionary';
 import { AutoPausePreference, PlayMode, PostMineAction, PostMinePlayback, SubtitleHtml } from '@project/common/model';
 import { isMacOs } from '@project/common/environment';
+import { defaultVideoAppearance } from '@project/common/video-appearance';
 
 const defaultSubtitleTextSettings = {
     subtitleSize: 36,
@@ -79,6 +80,7 @@ export const defaultSettings: AsbplayerSettings = {
     subtitleAlignment: 'bottom',
     subtitleAboveThumbnail: true,
     thumbnailPreview: false,
+    videoAppearance: defaultVideoAppearance,
     subtitleTracksV2: [],
     subtitlesWidth: -1,
     subtitlesWidthUnit: '%',
@@ -148,6 +150,12 @@ export const defaultSettings: AsbplayerSettings = {
         unblurAsbplayerTrack1: { keys: 'B+1' },
         unblurAsbplayerTrack2: { keys: 'B+2' },
         unblurAsbplayerTrack3: { keys: 'B+3' },
+        zoomInVideo: { keys: 'V+=' },
+        zoomOutVideo: { keys: 'V+-' },
+        panVideoLeft: { keys: 'V+left' },
+        panVideoRight: { keys: 'V+right' },
+        panVideoUp: { keys: 'V+up' },
+        panVideoDown: { keys: 'V+down' },
         seekBackward: { keys: 'A' },
         seekForward: { keys: 'D' },
         seekToPreviousSubtitle: { keys: 'left' },

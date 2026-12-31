@@ -2,6 +2,7 @@ import { OffscreenDomCache } from '@project/common';
 import { ASB_OVERLAY_DOCUMENT_FOCUSED_CLASS } from '@project/common/annotations/dom-annotations';
 import { clearTouchHoverInRoot } from '@project/common/annotations/dom-native-selection';
 import type { SubtitlesWidthUnit } from '@project/common/settings';
+import { visibleElementRect } from '@project/common/video-appearance';
 
 export enum OffsetAnchor {
     bottom,
@@ -505,7 +506,7 @@ export class CachingElementOverlay implements ElementOverlay {
             return;
         }
 
-        const rect = this.targetElement.getBoundingClientRect();
+        const rect = visibleElementRect(this.targetElement);
         if (
             !Number.isFinite(rect.left) ||
             !Number.isFinite(rect.top) ||

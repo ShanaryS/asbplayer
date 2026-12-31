@@ -78,7 +78,8 @@ describe('StreamingVideoSettingsTab All Other Sites', { timeout: 15_000 }, () =>
     const renderTab = async (
         globalStateProvider: GlobalStateProvider,
         settings: Partial<AsbplayerSettings> = {},
-        extensionSupportsExtendedPageSettings = true
+        extensionSupportsExtendedPageSettings = true,
+        extensionSupportsVideoAppearance = extensionSupportsExtendedPageSettings
     ) => {
         act(() => {
             root.render(
@@ -89,6 +90,7 @@ describe('StreamingVideoSettingsTab All Other Sites', { timeout: 15_000 }, () =>
                         onSettingsChanged={() => {}}
                         extensionSupportsPageSettings
                         extensionSupportsExtendedPageSettings={extensionSupportsExtendedPageSettings}
+                        extensionSupportsVideoAppearance={extensionSupportsVideoAppearance}
                         pageConfigs={makePageConfigs()}
                         globalStateProvider={globalStateProvider}
                     />
@@ -384,5 +386,21 @@ describe('StreamingVideoSettingsTab All Other Sites', { timeout: 15_000 }, () =>
         expect(textInputByLabel('extension.settings.pages.syncAllowedAtPath')).toBeDefined();
         expect(textInputByLabel('extension.settings.pages.preferredVideoElementSelector')).toBeUndefined();
         expect(switchByLabel('extension.settings.pages.videoSrcChangesIndicateNewVideo')).toBeUndefined();
+    });
+
+    it('hides video appearance fields from All Other Sites when the extension does not support video appearance', async () => {
+        const provider = new InMemoryGlobalStateProvider({
+            genericSubtitleParser: { pages: { 'example.tv': { parse: 'base' } } },
+        });
+        await renderTab(provider, {}, true, false);
+        await openAllOtherSitesDialog();
+
+        const hostRow = Array.from(document.querySelectorAll<HTMLElement>('tbody tr')).find((row) =>
+            row.textContent?.includes('example.tv')
+        )!;
+        act(() => hostRow.click());
+        await flush();
+
+        expect(document.body.textContent).not.toContain('settings.video.brightness');
     });
 });

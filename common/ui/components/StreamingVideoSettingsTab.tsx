@@ -49,6 +49,7 @@ interface Props {
     extensionSupportsOverlay?: boolean;
     extensionSupportsPageSettings?: boolean;
     extensionSupportsExtendedPageSettings: boolean;
+    extensionSupportsVideoAppearance: boolean;
     extensionSupportsAnimatedImageCapture?: boolean;
     pageConfigs?: PageConfigMap;
     globalStateProvider: GlobalStateProvider;
@@ -62,6 +63,7 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
     extensionSupportsOverlay,
     extensionSupportsPageSettings,
     extensionSupportsExtendedPageSettings,
+    extensionSupportsVideoAppearance,
     extensionSupportsAnimatedImageCapture,
     pageConfigs,
     globalStateProvider,
@@ -111,6 +113,7 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
                     hasModifications={pageSettingsHasModifications(settings.streamingPages[pageSettingsFormKey])}
                     defaultPageConfig={pageConfigs[pageSettingsFormKey]}
                     extensionSupportsExtendedPageSettings={extensionSupportsExtendedPageSettings}
+                    extensionSupportsVideoAppearance={extensionSupportsVideoAppearance}
                     onClose={() => setPageSettingsFormOpen(false)}
                     onPageChanged={(key, page) =>
                         onSettingsChanged({ streamingPages: { ...streamingPages, [key]: page } })
@@ -124,6 +127,7 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
                     pages={genericPages ?? {}}
                     pageConfigs={pageConfigs}
                     streamingPages={streamingPages}
+                    extensionSupportsVideoAppearance={extensionSupportsVideoAppearance}
                     onClose={() => setGenericPagesFormOpen(false)}
                     onPageChanged={handleGenericPageChanged}
                     onPageRemoved={handleGenericPageRemoved}
@@ -336,7 +340,11 @@ const StreamingVideoSettingsTab: React.FC<Props> = ({
                                                 <TableCell align="left">{metadata.title}</TableCell>
                                                 <TableCell align="right">
                                                     <Badge
-                                                        invisible={!pageSettingsHasModifications(page)}
+                                                        invisible={
+                                                            !pageSettingsHasModifications(page) &&
+                                                            (!extensionSupportsVideoAppearance ||
+                                                                page.appearance === undefined)
+                                                        }
                                                         color="primary"
                                                         badgeContent=" "
                                                         variant="dot"

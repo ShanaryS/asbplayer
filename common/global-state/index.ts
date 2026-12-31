@@ -4,6 +4,7 @@
 // not be affected by settings profiles. For example: FTUE state.
 
 import type { MutablePageConfig } from '@project/common/settings';
+import type { VideoAppearance } from '@project/common/video-appearance';
 
 export enum AnnotationTutorialState {
     hasNotSeen = 0,
@@ -28,6 +29,8 @@ export type GenericParseType = 'off' | 'base' | 'aggressive';
 /** Settings for a site without a built-in integration, using the same fields as built-in page overrides. */
 export interface GenericPageConfig extends MutablePageConfig {
     parse: GenericParseType;
+    /** Absent while the video is drawn unchanged. Applies to videos that subtitles are loaded into. */
+    appearance?: VideoAppearance;
 }
 
 export interface GenericSubtitleParserState {

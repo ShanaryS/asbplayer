@@ -17,7 +17,9 @@ import ListField from '@project/common/ui/components/ListField';
 import SettingsTextField from '@project/common/ui/components/SettingsTextField';
 import PageIntegrationFields from '@project/common/ui/components/PageIntegrationFields';
 import SettingDifferenceDot from '@project/common/ui/components/SettingDifference';
+import VideoAppearanceFields from '@project/common/ui/components/VideoAppearanceFields';
 import useConfirmation from '@project/common/ui/hooks/use-confirmation';
+import { defaultVideoAppearance, storableVideoAppearance } from '@project/common/video-appearance';
 
 const maxAdditionalHostsLength = 50;
 const youtubeTargetLanguageLimit = 3;
@@ -40,6 +42,7 @@ export interface PageSettingsFormProps {
     additionalControls?: JSX.Element;
     hasModifications: boolean;
     extensionSupportsExtendedPageSettings: boolean;
+    extensionSupportsVideoAppearance: boolean;
     onClose: () => void;
     onPageChanged: <K extends keyof PageSettings>(key: K, page: PageSettings[K]) => void;
 }
@@ -152,6 +155,7 @@ const DefaultPageSettingsForm = ({
     additionalControls,
     hasModifications,
     extensionSupportsExtendedPageSettings,
+    extensionSupportsVideoAppearance,
     onClose,
     onPageChanged,
 }: PageSettingsFormProps) => {
@@ -264,6 +268,14 @@ const DefaultPageSettingsForm = ({
                             showExtendedFields={extensionSupportsExtendedPageSettings}
                             onChange={handleOverrideFieldChanged}
                         />
+                        {extensionSupportsVideoAppearance && (
+                            <VideoAppearanceFields
+                                appearance={page.appearance ?? defaultVideoAppearance}
+                                onChange={(appearance) =>
+                                    onPageChanged(pageKey, { ...page, appearance: storableVideoAppearance(appearance) })
+                                }
+                            />
+                        )}
                         {/* {!isFirefoxBuild && browser.declarativeNetRequest && (
                             <Tooltip
                                 disabled={!doNotAllowDisableCsp}

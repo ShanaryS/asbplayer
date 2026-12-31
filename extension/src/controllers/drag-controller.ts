@@ -1,5 +1,6 @@
 import ImageElement from '@project/extension/src/services/image-element';
 import type Binding from '@project/extension/src/services/binding';
+import { visibleElementRect } from '@project/common/video-appearance';
 
 export default class DragController {
     private readonly video: HTMLMediaElement;
@@ -155,7 +156,7 @@ export default class DragController {
     }
 
     _applyDragElementStyles(dragElement: HTMLDivElement) {
-        const rect = this.video.getBoundingClientRect();
+        const rect = visibleElementRect(this.video);
 
         // Shrink the drag zone slightly to avoid accidentally overflowing
         // e.g. when the video's rect changes for some reason

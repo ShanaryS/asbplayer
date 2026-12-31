@@ -37,6 +37,7 @@ When the browser supports it, the bottom controls show a **PiP** button that mov
 - **Swipe left or right** seeks to the start of the previous (swipe left) or next (swipe right) subtitle.
 - **Tap a subtitle or word** to reveal hover annotations (such as hover-only readings, gloss popups, highlights, or blurred subtitles). Tap another word to switch, or tap again or outside the subtitle to dismiss.
 - **Drag the timeline** in the bottom controls to scrub with a live timestamp preview (seeks when you release).
+- **Pinch** the video to zoom it, and **drag with three fingers** to pan a zoomed or cropped picture. Both change the [video appearance](../reference/settings.md#video-appearance) and are saved when you lift your fingers.
 - **Drag or resize the blur mask** with touch when hardsub blur is enabled.
 
 ### Mobile overlay {#mobile-overlay}

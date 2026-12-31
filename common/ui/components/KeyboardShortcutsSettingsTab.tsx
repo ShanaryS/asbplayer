@@ -26,6 +26,7 @@ export type KeyboardShortcutSection =
     | 'seek'
     | 'playbackRate'
     | 'subtitleOffset'
+    | 'video'
     | 'annotation';
 
 export const keyboardShortcutSectionId = (section: KeyboardShortcutSection) => `${section}-key-bindings`;
@@ -37,6 +38,7 @@ const keyboardShortcutSectionOrder: KeyboardShortcutSection[] = [
     'seek',
     'playbackRate',
     'subtitleOffset',
+    'video',
     'annotation',
 ];
 
@@ -52,6 +54,12 @@ const keyBindSectionByName: { [key in KeyBindName]: KeyboardShortcutSection } = 
     unblurAsbplayerTrack1: 'subtitles',
     unblurAsbplayerTrack2: 'subtitles',
     unblurAsbplayerTrack3: 'subtitles',
+    zoomInVideo: 'video',
+    zoomOutVideo: 'video',
+    panVideoLeft: 'video',
+    panVideoRight: 'video',
+    panVideoUp: 'video',
+    panVideoDown: 'video',
     moveBottomSubtitlesUp: 'subtitles',
     moveBottomSubtitlesDown: 'subtitles',
     moveTopSubtitlesUp: 'subtitles',
@@ -360,6 +368,9 @@ const KeyboardShortcutsSettingsTab: React.FC<Props> = ({
             subtitleOffset: {
                 label: t('controls.subtitleOffset'),
             },
+            video: {
+                label: t('settings.video.appearance'),
+            },
             annotation: {
                 label: t('settings.annotation'),
                 description: t('binds.jumpToTokenHelperText'),
@@ -464,6 +475,12 @@ const KeyboardShortcutsSettingsTab: React.FC<Props> = ({
                 label: t('binds.unblurAsbplayerTrack', { trackNumber: 3 }),
                 boundViaBrowser: false,
             },
+            zoomInVideo: { label: t('binds.zoomInVideo'), boundViaBrowser: false },
+            zoomOutVideo: { label: t('binds.zoomOutVideo'), boundViaBrowser: false },
+            panVideoLeft: { label: t('binds.panVideoLeft'), boundViaBrowser: false },
+            panVideoRight: { label: t('binds.panVideoRight'), boundViaBrowser: false },
+            panVideoUp: { label: t('binds.panVideoUp'), boundViaBrowser: false },
+            panVideoDown: { label: t('binds.panVideoDown'), boundViaBrowser: false },
             seekBackward: { label: t('binds.seekBackward'), boundViaBrowser: false },
             seekForward: {
                 label: t('binds.seekForward'),

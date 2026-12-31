@@ -148,6 +148,7 @@ export default defineContentScript({
                             frameId: frameInfoBroadcaster?.frameId,
                             videoSrcChangesIndicateNewVideo: page.config.videoSrcChangesIndicateNewVideo ?? false,
                             pageBehavior: createPageBindingBehavior(page.config.key),
+                            videoAppearanceSource: page.videoAppearanceSource,
                         });
                         binding.bind();
                         bindings.push(binding);

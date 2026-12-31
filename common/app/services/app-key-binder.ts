@@ -3,6 +3,7 @@ import type { CopySubtitleMessage, SubtitleModel } from '@project/common';
 import { PostMineAction } from '@project/common/model';
 import type { DefaultKeyBinder, KeyBinder, RecipeShortcut } from '@project/common/key-binder';
 import type { SeekableTracks, TokenJumpTarget, TokenStatus } from '@project/common/settings';
+import type { VideoAppearanceAdjustment } from '@project/common/video-appearance';
 import type { ExtensionMessage } from '@project/common/app/services/chrome-extension';
 import type ChromeExtension from '@project/common/app/services/chrome-extension';
 
@@ -313,6 +314,14 @@ export default class AppKeyBinder implements KeyBinder {
         useCapture?: boolean | undefined
     ): () => void {
         return this.defaultKeyBinder.bindUnblurTrack(onUnblurTrack, disabledGetter, useCapture);
+    }
+
+    bindAdjustVideoAppearance(
+        onAdjustVideoAppearance: (event: KeyboardEvent, adjustment: VideoAppearanceAdjustment) => void,
+        disabledGetter: () => boolean,
+        useCapture?: boolean | undefined
+    ): () => void {
+        return this.defaultKeyBinder.bindAdjustVideoAppearance(onAdjustVideoAppearance, disabledGetter, useCapture);
     }
 
     bindOpenStatistics(

@@ -32,12 +32,14 @@ describe('PageSettingsForm revert confirmation', () => {
         pageKey = 'netflix',
         page = { overrides: { preferredVideoElementSelector: 'video.main' }, additionalHosts: ['example.com'] },
         hasModifications = true,
+        extensionSupportsVideoAppearance = true,
         onPageChanged = () => {},
     }: {
         open?: boolean;
         pageKey?: keyof PageSettings;
         page?: Page;
         hasModifications?: boolean;
+        extensionSupportsVideoAppearance?: boolean;
         onPageChanged?: <K extends keyof PageSettings>(key: K, page: PageSettings[K]) => void;
     } = {}) => {
         act(() => {
@@ -50,6 +52,7 @@ describe('PageSettingsForm revert confirmation', () => {
                         defaultPageConfig={{ hostRegex: '^netflix\\.com$' }}
                         hasModifications={hasModifications}
                         extensionSupportsExtendedPageSettings
+                        extensionSupportsVideoAppearance={extensionSupportsVideoAppearance}
                         onClose={() => {}}
                         onPageChanged={onPageChanged}
                     />
@@ -110,5 +113,13 @@ describe('PageSettingsForm revert confirmation', () => {
             additionalHosts: ['example.com'],
             targetLanguages: undefined,
         });
+    });
+
+    it('gates video appearance fields on extensionSupportsVideoAppearance rather than extended page settings', () => {
+        renderForm({ extensionSupportsVideoAppearance: false });
+        expect(document.body.textContent).not.toContain('settings.video.brightness');
+
+        renderForm({ extensionSupportsVideoAppearance: true });
+        expect(document.body.textContent).toContain('settings.video.brightness');
     });
 });
